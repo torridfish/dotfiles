@@ -55,7 +55,7 @@ TOOLS=(
 # -----------------------------------------------------------------------------
 STOW_META=(
 "agent|ls||Shared global AGENTS.md (~/.agent)"
-"agents|ls||Cross-agent skills (~/.agents plus links into ~/.claude and ~/.codex)"
+"agents|ls||Cross-agent skills (~/.agents plus links into ~/.claude, ~/.codex, and ~/.gemini)"
 "autostart|l|sys:fcitx5 sys:deskflow sys:syncthing|XDG autostart entries"
 "bash|l||bashrc and profile (off on servers)"
 "btop|ls|btop|btop config"

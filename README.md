@@ -70,7 +70,7 @@ Notes for packages that need more than their description in `setup/manifest.sh`:
 
 | Package | Note |
 |---|---|
-| `agents` | Skills in `~/.agents/skills/`, read by pi and opencode. All skills are also linked into `~/.claude/skills`, and slide-maker into `~/.codex/skills`. design-grind and before-after-review are adapted from [sago-cream/skills](https://github.com/sago-cream/skills) and stay siblings so that design-grind's `../before-after-review/SKILL.md` reference resolves. |
+| `agents` | Skills in `~/.agents/skills/`, read by pi and opencode. All skills are also linked into `~/.claude/skills`, and slide-maker into `~/.codex/skills`. `~/.gemini/config/skills.json` registers `~/.agents/skills` for Antigravity (`agy`). design-grind and before-after-review are adapted from [sago-cream/skills](https://github.com/sago-cream/skills) and stay siblings so that design-grind's `../before-after-review/SKILL.md` reference resolves. |
 | `agent` | `AGENTS.md` shared by every coding agent. `claude/.claude/CLAUDE.md` and `gemini/.gemini/GEMINI.md` point to it. |
 | `claude` | Global settings, status line and plugin config. `settings.local.json` and `~/.claude.json` stay machine-local. |
 | `pi` | Global `AGENTS.md`, `settings.json`, `models.json` (API key from `$VLLM_API_KEY`), `mcp.json`, prompt templates and extensions. Packages install through pi (`pi update --extensions`). `auth.json` and `secrets/` stay machine-local. |
