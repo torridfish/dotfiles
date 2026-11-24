@@ -7,3 +7,7 @@ typeset -U path PATH
 
 # Secrets files
 [ -f "$HOME/secrets.zsh" ] && . "$HOME/secrets.zsh"
+
+# Disable T3 Code telemetry (PostHog events, relay tracing, OpenTelemetry export)
+export T3CODE_TELEMETRY_ENABLED=false
+export T3CODE_OTEL_SDK_DISABLED=true
