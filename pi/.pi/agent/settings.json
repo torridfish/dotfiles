@@ -1,11 +1,21 @@
 {
-  "lastChangelogVersion": "1.5.0",
+  "lastChangelogVersion": "1.6.1",
   "defaultProvider": "opencode-go",
   "defaultModel": "deepseek-v4.1-flash",
   "packages": [
     "npm:pi-web-access",
-    "git:github.com/torridfish/pi-subagent@v0.2.0",
-    "git:github.com/torridfish/pi-claude-code-provider@v0.1.2"
+    {
+      "source": "git:github.com/torridfish/pi-subagent@v0.2.0",
+      "extensions": [
+        "-index.ts"
+      ]
+    },
+    {
+      "source": "git:github.com/torridfish/pi-claude-code-provider@v0.1.2",
+      "extensions": [
+        "-index.ts"
+      ]
+    }
   ],
   "theme": "dark",
   "markdown": {
@@ -23,5 +33,8 @@
   "images": {
     "blockImages": false
   },
-  "deviceId": "40dcc641-6672-4012-b2b6-564d766fa113"
+  "deviceId": "40dcc641-6672-4012-b2b6-564d766fa113",
+  "extensionChangelogVersions": {
+    "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.48.0"
+  }
 }

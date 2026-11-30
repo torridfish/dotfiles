@@ -2,9 +2,14 @@
   "mcpServers": {
     "computer-use": {
       "command": "computer-use-linux",
-      "args": ["mcp"],
+      "args": [
+        "mcp"
+      ],
       "exposure": "direct",
       "timeout": 180
+    },
+    "outline": {
+      "url": "https://outline.torridfish.com/mcp"
     }
   }
 }

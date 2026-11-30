@@ -1,6 +1,6 @@
 ---
 name: slide-maker
-description: Write the user's research slides (weekly Progress Report, lab meeting sections, paper reading pages, talks) as one Markdown file and render them with md2s to PDF, PPTX or a presentable HTML deck, in the user's house style; also make the pictures that go on them: pseudocode from LaTeX and architecture diagrams from draw.io sources. Use this skill whenever the user asks for slides, a deck, a progress report, a 週報 / 投影片 / 簡報, a section for a shared lab deck, or to rebuild, restyle or re-export existing slides, even if they do not name the tool.
+description: "Write the user's research slides (weekly Progress Report, lab meeting sections, paper reading pages, talks) as one Markdown file and render them with md2s to PDF, PPTX or a presentable HTML deck, in the user's house style; also make the pictures that go on them: pseudocode from LaTeX and architecture diagrams from draw.io sources. Use this skill whenever the user asks for slides, a deck, a progress report, a 週報 / 投影片 / 簡報, a section for a shared lab deck, or to rebuild, restyle or re-export existing slides, even if they do not name the tool."
 ---
 
 # slide-maker
