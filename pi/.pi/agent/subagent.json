@@ -4,9 +4,9 @@
   "masterRatio": 0.5,
   "minPaneRows": 8,
   "models": {
-    "worker": "opencode-go/deepseek-v4.1-flash",
-    "researcher": "opencode-go/deepseek-v4.1-flash",
-    "scout": "opencode-go/deepseek-v4.1-flash"
+    "worker": "magpie/group/never-stuck",
+    "researcher": "magpie/group/never-stuck",
+    "scout": "magpie/group/never-stuck"
   },
   "toolExtensions": {},
   "inherit": {

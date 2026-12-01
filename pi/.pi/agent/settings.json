@@ -1,7 +1,7 @@
 {
   "lastChangelogVersion": "1.6.1",
-  "defaultProvider": "opencode-go",
-  "defaultModel": "deepseek-v4.1-flash",
+  "defaultProvider": "magpie",
+  "defaultModel": "group/never-stuck",
   "packages": [
     "npm:pi-web-access",
     {
