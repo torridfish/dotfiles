@@ -1,15 +1,10 @@
 {
-  "lastChangelogVersion": "1.6.1",
+  "lastChangelogVersion": "1.7.0",
   "defaultProvider": "magpie",
   "defaultModel": "group/never-stuck",
   "packages": [
     "npm:pi-web-access",
-    {
-      "source": "git:github.com/torridfish/pi-subagent@v0.2.0",
-      "extensions": [
-        "-index.ts"
-      ]
-    },
+    "git:github.com/torridfish/pi-subagent@v0.3.0",
     {
       "source": "git:github.com/torridfish/pi-claude-code-provider@v0.1.2",
       "extensions": [
