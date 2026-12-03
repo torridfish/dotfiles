@@ -2,6 +2,7 @@
  * torrid-footer — Custom footer extension
  *
  * 用 /footer 開關。
+ * 非 TUI（RPC mode，例如 T3 Code）沒有 footer，改用 setStatus 送出 tok/s • ttft。
  *
  * 檔案分工：
  * - index.ts     事件接線（streaming events → tracker）、組 FooterData、/footer 指令
@@ -28,8 +29,46 @@ let footerEnabled = false;
 
 const tracker = new TokSpeedTracker();
 
+// ── Status line for hosts without a TUI ──
+// In RPC mode (T3 Code) pi ignores setFooter, so the metrics go out through
+// setStatus, which the host shows as text. Not used in the TUI: line 3 of the
+// footer already repeats every extension status.
+
+const STATUS_KEY = "tok-speed";
+const STATUS_INTERVAL_MS = 1000;
+let lastStatusText = "";
+let lastStatusAt = 0;
+
+function statusText(): string {
+  const stats = tracker.getStats();
+  const parts: string[] = [];
+  if (stats.tokPerSec !== undefined) parts.push(`${Math.round(stats.tokPerSec)} tok/s`);
+  if (stats.ttftMs !== undefined) {
+    parts.push(`${stats.ttftMs < 1000 ? `${stats.ttftMs}ms` : `${(stats.ttftMs / 1000).toFixed(1)}s`} ttft`);
+  }
+  return parts.join(" • ");
+}
+
+function publishStatus(): void {
+  const ctx = sessionCtxRef;
+  if (!ctx || ctx.mode === "tui") return;
+  // Each change is a session update on the host: one per second while streaming.
+  const now = Date.now();
+  if (tracker.getStats().isStreaming && now - lastStatusAt < STATUS_INTERVAL_MS) return;
+  const text = statusText();
+  if (text === "" || text === lastStatusText) return;
+  lastStatusText = text;
+  lastStatusAt = now;
+  try {
+    ctx.ui.setStatus(STATUS_KEY, text);
+  } catch {
+    // stale context after a session switch; the next session_start replaces it
+  }
+}
+
 function keepFresh(): void {
   tuiRef?.requestRender();
+  publishStatus();
 }
 
 tracker.onChange = keepFresh;
