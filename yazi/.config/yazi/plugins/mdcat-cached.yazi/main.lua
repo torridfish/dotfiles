@@ -98,7 +98,7 @@ function M:peek(job)
 	if job.skip > 0 and i < job.skip + limit then
 		ya.emit('peek', { math.max(0, i - limit), only_if = job.file.url, upper_bound = true })
 	else
-		ya.preview_widget(job, ui.Text.parse(table.concat(outs, '')):area(job.area))
+		ya.preview_widget(job, ui.Text.parse(table.concat(outs, '')):area(job.area):wrap(ui.Wrap.YES))
 	end
 end
 
