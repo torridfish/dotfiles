@@ -13,8 +13,8 @@
       },
       "models": [
         {
-          "id": "group/never-stuck",
-          "name": "Never stuck \u00b7 routing group",
+          "id": "group/nonstop",
+          "name": "Nonstop \u00b7 routing group",
           "reasoning": true,
           "input": [
             "text",
