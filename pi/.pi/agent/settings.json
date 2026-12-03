@@ -4,14 +4,9 @@
   "defaultModel": "group/never-stuck",
   "packages": [
     "npm:pi-web-access",
-    "git:github.com/torridfish/pi-subagent@v0.3.0",
-    {
-      "source": "git:github.com/torridfish/pi-claude-code-provider@v0.1.2",
-      "extensions": [
-        "-index.ts"
-      ]
-    }
+    "git:github.com/torridfish/pi-subagent@v0.3.0"
   ],
+  "extensions": ["-builtin:llama.cpp"],
   "theme": "dark",
   "markdown": {
     "mermaid": "off"
