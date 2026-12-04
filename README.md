@@ -82,10 +82,12 @@ Notes for packages that need more than their description in `setup/manifest.sh`:
 
 ## Server notes
 
-- The `bash` package is on by default on both profiles. `setup.sh` moves the existing `~/.bashrc` to the backup directory. A cluster's `~/.bashrc` usually sets modules, XDG paths and site functions: copy what you need from the backup into `~/.bashrc.local`. On a host that hands over to zsh, put interactive settings (for example conda init) in `~/.zshrc.local`, and environment variables in `~/.zshenv.local`. These three files are not tracked.
+- The `bash` package is on by default on both profiles. `setup.sh` moves the existing `~/.bashrc` to the backup directory. A cluster's `~/.bashrc` usually sets modules, XDG paths and site functions: copy what you need from the backup into `~/.bashrc.local`. On a host that hands over to zsh, put interactive settings (for example conda init) in `~/.zshrc.local`, and environment variables in `~/.zshenv.local`. Each zsh reads `~/.zshenv.local`, also `ssh host cmd`, so it must not print anything. These three files are not tracked.
 - `git/.config/git/config` rewrites pushes to `https://github.com/...` into `git@github.com:...` (`pushInsteadOf`). A new machine needs a GitHub SSH key before it can push. Clone and fetch of public repos stay on https and need no key.
 - The same file still sets `/usr/bin/gh` as the https credential helper. With `gh` from pixi, the binary is `~/.pixi/bin/gh`, so fetch of a private repo over https cannot find the helper. Use an SSH URL for private repos on servers.
-- Your login shell on an HPC host is usually bash and cannot be changed without root. The tracked `~/.bashrc` hands over to `~/.pixi/bin/zsh` from each interactive bash, if that file exists. A bash that zsh started stays in bash, and so does `bash --norc`.
+- Your login shell on an HPC host is usually bash and cannot be changed without root. The tracked `~/.bashrc` hands over to `~/.pixi/bin/zsh` from each interactive bash on a terminal, if zsh runs. bash stays for `bash -ic <command>`, for a bash that zsh started, and when `~/.no-zsh` exists.
+- If zsh does not start on a host, get a bash with `ssh -t <host> bash --norc`. To turn the hand-over off until you remove the file, run `ssh <host> touch .no-zsh`.
+- `~/.bashrc.local` runs in an interactive bash, immediately before the hand-over. Only exported variables reach zsh. Put functions, aliases and conda init in `~/.zshrc.local`.
 - pixi caches packages in `~/.cache/rattler`. On a host with a small home quota, set `PIXI_CACHE_DIR` to a larger disk before you run the script.
 
 ## Troubleshooting

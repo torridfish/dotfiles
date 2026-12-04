@@ -9,9 +9,10 @@ plugins=(
 )
 [ -s "$ZSH/oh-my-zsh.sh" ] && source "$ZSH/oh-my-zsh.sh"
 
-# PATH: ~/.pixi/bin, ~/.local/bin and ~/.cargo/bin are set in .zshenv.
+# PATH: ~/.pixi/bin, ~/.local/bin and ~/.cargo/bin are set in .zshenv, which also
+# defines path_add (prepend a directory if it exists and is not on PATH yet).
 export MANPAGER="vim -M +MANPAGER -"
-export PATH="/usr/local/texlive/2025/bin/x86_64-linux:$PATH"
+path_add /usr/local/texlive/2025/bin/x86_64-linux
 
 # nvm: loaded on first use, because nvm.sh adds about 0.2 s to each shell start.
 # The default node (alias/default, else the newest installed) goes on PATH now,
@@ -23,7 +24,7 @@ if [ -s "$NVM_DIR/nvm.sh" ]; then
     [ -r "$NVM_DIR/alias/default" ] && want=$(<"$NVM_DIR/alias/default")
     d=("$NVM_DIR"/versions/node/v${want#v}*(N/n))
     (( $#d )) || d=("$NVM_DIR"/versions/node/*(N/n))
-    (( $#d )) && path=($d[-1]/bin $path)
+    (( $#d )) && path_add $d[-1]/bin
   }
   nvm() {
     unfunction nvm
@@ -34,7 +35,7 @@ if [ -s "$NVM_DIR/nvm.sh" ]; then
 fi
 
 # opencode
-export PATH="$HOME/.opencode/bin:$PATH"
+path_add "$HOME/.opencode/bin"
 
 # Starship prompt
 (( $+commands[starship] )) && eval "$(starship init zsh)"
@@ -44,10 +45,10 @@ export PATH="$HOME/.opencode/bin:$PATH"
 
 # bun
 export BUN_INSTALL="$HOME/.bun"
-export PATH="$BUN_INSTALL/bin:$PATH"
+path_add "$BUN_INSTALL/bin"
 
 # go
-export PATH=$PATH:/usr/local/go/bin
+[[ -d /usr/local/go/bin ]] && path+=(/usr/local/go/bin)
 
 # --- ssh -------------------------------------------------------------------
 # Plain ssh is the default. kitten ssh runs its bootstrap as a command, and sshd
@@ -83,11 +84,7 @@ rcopy() {
 
 # pnpm
 export PNPM_HOME="$HOME/.local/share/pnpm"
-case ":$PATH:" in
-  *":$PNPM_HOME:"*) ;;
-  *) export PATH="$PNPM_HOME:$PATH" ;;
-esac
-# pnpm end
+path_add "$PNPM_HOME"
 
 # mdcat: use lessi (kitty-graphics-aware pager) so `mdcat -p` keeps inline images
 export MDCAT_PAGER=lessi

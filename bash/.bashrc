@@ -7,6 +7,19 @@
 export T3CODE_TELEMETRY_ENABLED=false
 export T3CODE_OTEL_SDK_DISABLED=true
 
+# PATH for each bash, also the non-interactive ones (`ssh host cmd`, scp, rsync,
+# editor servers). These lines print nothing. A directory that is already on
+# PATH keeps its position, so a nested bash does not add it again.
+_path_prepend() {
+    [ -d "$1" ] || return 0
+    case ":$PATH:" in *":$1:"*) ;; *) PATH="$1:$PATH" ;; esac
+}
+_path_prepend "$HOME/.cargo/bin"
+_path_prepend "$HOME/.opencode/bin"
+_path_prepend "$HOME/.local/bin"
+_path_prepend "$HOME/.pixi/bin"
+export PATH
+
 # If not running interactively, don't do anything
 case $- in
     *i*) ;;
@@ -15,32 +28,42 @@ esac
 
 # --- Environment ---------------------------------------------------------------
 # Set before the hand-over to zsh below, so that zsh inherits it.
-export PATH="/usr/local/texlive/2025/bin/x86_64-linux:$PATH"
-[ -f "$HOME/.local/bin/env" ] && . "$HOME/.local/bin/env"
-[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
-[ -d "$HOME/.opencode/bin" ] && export PATH="$HOME/.opencode/bin:$PATH"
-[ -d "$HOME/.pixi/bin" ] && export PATH="$HOME/.pixi/bin:$PATH"
-[ -d "$HOME/.local/bin" ] && export PATH="$HOME/.local/bin:$PATH"
+_path_prepend /usr/local/texlive/2025/bin/x86_64-linux
 
 # T3 Code CLI (picks the newest installed runtime version)
 _t3_dir=$(ls -d "$HOME"/.t3/runtime/versions/*/ 2>/dev/null | sort -V | tail -n1)
-[ -n "$_t3_dir" ] && export PATH="${_t3_dir%/}:$PATH"
+[ -n "$_t3_dir" ] && _path_prepend "${_t3_dir%/}"
 unset _t3_dir
 
 # Secrets
 [ -s "$HOME/secrets.sh" ] && . "$HOME/secrets.sh"
 
-# Machine-specific settings (not tracked), for example cluster helpers. On a host
-# that hands over to zsh, put conda or mamba init in ~/.zshrc.local instead.
+# Machine-specific settings (not tracked). On a host that hands over to zsh, only
+# exported variables reach zsh: put functions, aliases and conda or mamba init
+# in ~/.zshrc.local instead.
 [ -f "$HOME/.bashrc.local" ] && . "$HOME/.bashrc.local"
 
 # Hosts where chsh is not available: an interactive bash hands over to the zsh
 # from pixi. This covers ssh logins, editor terminals and `srun --pty bash`.
-# A bash that zsh started stays in bash, and so does `bash --norc`.
-if [ -x "$HOME/.pixi/bin/zsh" ]; then
+# bash stays in these cases:
+#   - `bash -ic <command>`: exec would drop the command (editor servers read the
+#     environment this way).
+#   - stdin or stdout is not a terminal.
+#   - zsh started this bash.
+#   - zsh does not run (broken pixi environment): the login must not end here.
+#   - ~/.no-zsh exists. To get a bash on a host: `ssh -t <host> bash --norc`,
+#     or `ssh <host> touch .no-zsh`.
+if [ -z "${BASH_EXECUTION_STRING:-}" ] && [ -t 0 ] && [ -t 1 ] \
+    && [ -x "$HOME/.pixi/bin/zsh" ] && [ ! -e "$HOME/.no-zsh" ]; then
     case "$(cat "/proc/$PPID/comm" 2>/dev/null)" in
         zsh*) ;;
-        *) export SHELL="$HOME/.pixi/bin/zsh"; exec "$SHELL" -l ;;
+        *)
+            if "$HOME/.pixi/bin/zsh" -fc exit 2>/dev/null; then
+                export SHELL="$HOME/.pixi/bin/zsh"
+                exec "$SHELL" -l
+            fi
+            echo "bashrc: $HOME/.pixi/bin/zsh does not run, staying in bash" >&2
+            ;;
     esac
 fi
 
