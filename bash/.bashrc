@@ -2,10 +2,6 @@
 # see /usr/share/doc/bash/examples/startup-files (in the package bash-doc)
 # for examples
 
-# Machine-specific settings (not tracked). This also runs in non-interactive
-# shells (scp, rsync), so it must not print anything.
-[ -f "$HOME/.bashrc.local" ] && . "$HOME/.bashrc.local"
-
 # T3 Code: no analytics or relay traces. Set before the interactive guard so that
 # the server that T3 starts over ssh inherits it.
 export T3CODE_TELEMETRY_ENABLED=false
@@ -34,11 +30,18 @@ unset _t3_dir
 # Secrets
 [ -s "$HOME/secrets.sh" ] && . "$HOME/secrets.sh"
 
-# Hosts where chsh is not available: a login bash hands over to the zsh from pixi.
-# `ssh -t <host> bash` is not a login shell, so it stays in bash.
-if shopt -q login_shell && [ -x "$HOME/.pixi/bin/zsh" ]; then
-    export SHELL="$HOME/.pixi/bin/zsh"
-    exec "$SHELL" -l
+# Machine-specific settings (not tracked), for example cluster helpers. On a host
+# that hands over to zsh, put conda or mamba init in ~/.zshrc.local instead.
+[ -f "$HOME/.bashrc.local" ] && . "$HOME/.bashrc.local"
+
+# Hosts where chsh is not available: an interactive bash hands over to the zsh
+# from pixi. This covers ssh logins, editor terminals and `srun --pty bash`.
+# A bash that zsh started stays in bash, and so does `bash --norc`.
+if [ -x "$HOME/.pixi/bin/zsh" ]; then
+    case "$(cat "/proc/$PPID/comm" 2>/dev/null)" in
+        zsh*) ;;
+        *) export SHELL="$HOME/.pixi/bin/zsh"; exec "$SHELL" -l ;;
+    esac
 fi
 
 # --- Interactive bash ----------------------------------------------------------
