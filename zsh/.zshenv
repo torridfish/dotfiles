@@ -9,10 +9,13 @@ path_add "$HOME/.local/bin"
 path_add "$HOME/.pixi/bin"
 path+=(/usr/local/bin /usr/bin /bin)
 
-# ~/.pixi/bin/zsh is a pixi trampoline that exports the conda variables of its own
-# environment. Remove them, or micromamba installs into ~/.pixi/envs/zsh by
-# default and `uv pip` looks for a Python interpreter there.
+# ~/.pixi/bin/zsh is a pixi trampoline. It exports the conda variables of its own
+# environment and puts the bin directory of that environment first on PATH.
+# Remove both: micromamba would install into ~/.pixi/envs/zsh by default, `uv pip`
+# would look for a Python interpreter there, and the ncurses tools of that
+# environment (tput, clear, infocmp) would replace the system ones.
 [[ $CONDA_PREFIX == $HOME/.pixi/envs/zsh ]] && unset CONDA_PREFIX CONDA_SHLVL
+path=(${path:#$HOME/.pixi/envs/zsh/bin})
 
 # Secrets files
 [ -f "$HOME/secrets.zsh" ] && . "$HOME/secrets.zsh"
