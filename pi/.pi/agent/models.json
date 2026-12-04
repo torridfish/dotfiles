@@ -1,7 +1,7 @@
 {
   "providers": {
     "magpie": {
-      "baseUrl": "http://100.67.152.15:3425/v1",
+      "baseUrl": "http://tuf.taild36d43.ts.net:3425/v1",
       "api": "openai-completions",
       "apiKey": "$MAGPIE_KEY",
       "authHeader": true,
