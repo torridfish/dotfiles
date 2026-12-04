@@ -10,5 +10,9 @@ zsh/secrets.zsh
 *.log
 node_modules/
 
-# claude-hud writes its runtime data into the linked directory
-claude/.claude/plugins/claude-hud/transcript-cursors/
+# claude-hud writes its runtime data into the linked directory. Only the three
+# tracked files there are config.
+claude/.claude/plugins/claude-hud/*
+!claude/.claude/plugins/claude-hud/config.json
+!claude/.claude/plugins/claude-hud/right-align.mjs
+!claude/.claude/plugins/claude-hud/statusline.sh
