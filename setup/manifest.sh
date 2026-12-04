@@ -57,7 +57,7 @@ STOW_META=(
 "agent|ls||Shared global AGENTS.md (~/.agent)"
 "agents|ls||Cross-agent skills (~/.agents plus links into ~/.claude, ~/.codex, and ~/.gemini)"
 "autostart|l|sys:fcitx5 sys:deskflow sys:syncthing|XDG autostart entries"
-"bash|l||bashrc and profile (off on servers)"
+"bash|ls||bashrc and profile (machine settings go in ~/.bashrc.local)"
 "btop|ls|btop|btop config"
 "cava|l|sys:cava|cava config"
 "claude|ls||Claude Code settings and statusline"
