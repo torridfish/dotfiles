@@ -13,9 +13,25 @@ plugins=(
 export MANPAGER="vim -M +MANPAGER -"
 export PATH="/usr/local/texlive/2025/bin/x86_64-linux:$PATH"
 
+# nvm: loaded on first use, because nvm.sh adds about 0.2 s to each shell start.
+# The default node (alias/default, else the newest installed) goes on PATH now,
+# so node, npm and npx work without nvm.
 export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
+if [ -s "$NVM_DIR/nvm.sh" ]; then
+  () {
+    local want= ; local -a d
+    [ -r "$NVM_DIR/alias/default" ] && want=$(<"$NVM_DIR/alias/default")
+    d=("$NVM_DIR"/versions/node/v${want#v}*(N/n))
+    (( $#d )) || d=("$NVM_DIR"/versions/node/*(N/n))
+    (( $#d )) && path=($d[-1]/bin $path)
+  }
+  nvm() {
+    unfunction nvm
+    . "$NVM_DIR/nvm.sh"
+    [ -s "$NVM_DIR/bash_completion" ] && . "$NVM_DIR/bash_completion"
+    nvm "$@"
+  }
+fi
 
 # opencode
 export PATH="$HOME/.opencode/bin:$PATH"
