@@ -63,5 +63,7 @@ Nov. 5, 2026
 | Two runs side by side | a paragraph of two images: one figure row, each with its run label |
 | Code and the prompt it fills | `<!-- _layout: two -->`, the code in `a`, the ```` ```prompt ```` in `b` |
 | A derivation | display math with `\begin{equation}` for the lines the talk refers back to |
+| An example's inputs (prompt, question, CoT) | `> [!info] Title` callouts, side by side with `two` (prompt in `a`, CoT in `b`); the text as plain prose inside the callout, long text cut with `...` and a footnote saying what was cut; not a code or `prompt` fence |
+| An example's outputs | model-written code stays in a code fence (`{.no-lines}`), the arms side by side with `two` |
 | A caveat that must not be missed | `> [!WARNING] …` under the body, not in a footnote |
 | A slide that runs over | `---` and the rest; md2s repeats the title and numbers the parts |
