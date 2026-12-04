@@ -306,84 +306,93 @@
   },
   {
     "key": "mod+1",
-    "command": "thread.jump.1"
+    "command": "thread.jump.1",
+    "when": "!modelPickerOpen && isDesktop"
   },
   {
     "key": "mod+2",
-    "command": "thread.jump.2"
+    "command": "thread.jump.2",
+    "when": "!modelPickerOpen && isDesktop"
   },
   {
     "key": "mod+3",
-    "command": "thread.jump.3"
+    "command": "thread.jump.3",
+    "when": "!modelPickerOpen && isDesktop"
   },
   {
     "key": "mod+4",
-    "command": "thread.jump.4"
+    "command": "thread.jump.4",
+    "when": "!modelPickerOpen && isDesktop"
   },
   {
     "key": "mod+5",
-    "command": "thread.jump.5"
+    "command": "thread.jump.5",
+    "when": "!modelPickerOpen && isDesktop"
   },
   {
     "key": "mod+6",
-    "command": "thread.jump.6"
+    "command": "thread.jump.6",
+    "when": "!modelPickerOpen && isDesktop"
   },
   {
     "key": "mod+7",
-    "command": "thread.jump.7"
+    "command": "thread.jump.7",
+    "when": "!modelPickerOpen && isDesktop"
   },
   {
     "key": "mod+8",
-    "command": "thread.jump.8"
+    "command": "thread.jump.8",
+    "when": "!modelPickerOpen && isDesktop"
   },
   {
     "key": "mod+9",
-    "command": "thread.jump.9"
+    "command": "thread.jump.9",
+    "when": "!modelPickerOpen && isDesktop"
   },
   {
     "key": "mod+1",
     "command": "modelPicker.jump.1",
-    "when": "modelPickerOpen"
+    "when": "modelPickerOpen && isDesktop"
   },
   {
     "key": "mod+2",
     "command": "modelPicker.jump.2",
-    "when": "modelPickerOpen"
+    "when": "modelPickerOpen && isDesktop"
   },
   {
     "key": "mod+3",
     "command": "modelPicker.jump.3",
-    "when": "modelPickerOpen"
+    "when": "modelPickerOpen && isDesktop"
   },
   {
     "key": "mod+4",
     "command": "modelPicker.jump.4",
-    "when": "modelPickerOpen"
+    "when": "modelPickerOpen && isDesktop"
   },
   {
     "key": "mod+5",
     "command": "modelPicker.jump.5",
-    "when": "modelPickerOpen"
+    "when": "modelPickerOpen && isDesktop"
   },
   {
     "key": "mod+6",
     "command": "modelPicker.jump.6",
-    "when": "modelPickerOpen"
+    "when": "modelPickerOpen && isDesktop"
   },
   {
     "key": "mod+7",
     "command": "modelPicker.jump.7",
-    "when": "modelPickerOpen"
+    "when": "modelPickerOpen && isDesktop"
   },
   {
     "key": "mod+8",
     "command": "modelPicker.jump.8",
-    "when": "modelPickerOpen"
+    "when": "modelPickerOpen && isDesktop"
   },
   {
     "key": "mod+9",
     "command": "modelPicker.jump.9",
-    "when": "modelPickerOpen"
+    "when": "modelPickerOpen && isDesktop"
   },
   {
     "key": "mod+shift+b",
