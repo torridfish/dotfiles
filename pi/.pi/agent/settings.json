@@ -1,5 +1,4 @@
 {
-  "lastChangelogVersion": "1.7.0",
   "defaultProvider": "magpie",
   "defaultModel": "group/nonstop",
   "packages": [
@@ -22,9 +21,5 @@
   "externalEditor": "vim",
   "images": {
     "blockImages": false
-  },
-  "deviceId": "40dcc641-6672-4012-b2b6-564d766fa113",
-  "extensionChangelogVersions": {
-    "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.48.0"
   }
 }
