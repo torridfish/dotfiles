@@ -7,7 +7,7 @@
 #   3. pick which stow packages to link into $HOME
 #
 # Nothing here needs sudo. Programs that only a system package manager can
-# provide (kitty, fcitx5, ...) are reported at the end instead of installed.
+# provide (kitty, zed) are reported at the end instead of installed.
 # Run ./setup.sh --help for the non-interactive flags.
 # =============================================================================
 
@@ -274,8 +274,8 @@ check_folded() {
     return "$bad"
 }
 
-# --no-folding keeps directories that apps write into (Deskflow tls/, new
-# autostart entries, ...) as real directories; only tracked files become links.
+# --no-folding keeps directories that apps write into (~/.config/gh, ~/.t3, ...)
+# as real directories; only tracked files become links.
 stow_pkg() {
     local pkg=$1
     if $UNSTOW; then
@@ -464,7 +464,7 @@ main() {
     fi
     success "Done. Open a new shell to pick up the changes."
     if [[ " ${stow[*]-} " == *" zsh "* && ${SHELL##*/} != zsh ]]; then
-        info "Your login shell is ${SHELL##*/}. Use 'chsh -s \$(command -v zsh)' (needs root) or add 'exec zsh' to ~/.bashrc on hosts where you cannot change it."
+        info "Your login shell is ${SHELL##*/}. Use 'chsh -s \$(command -v zsh)' (needs root). Where you cannot change it, link the bash package: its bashrc hands over to ~/.pixi/bin/zsh."
     fi
 }
 

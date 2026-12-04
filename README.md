@@ -8,7 +8,7 @@ Linux only. The same repo serves two kinds of machine:
 
 | Profile | Machine | Default selection |
 |---|---|---|
-| `local` | Workstation with a desktop | All tools and all packages, including desktop apps |
+| `local` | Workstation with a desktop | All tools and all packages, including kitty, Zed and T3 Code |
 | `server` | HPC or remote host, usually without sudo | CLI tools and CLI configs only |
 
 ## Quick start
@@ -28,7 +28,7 @@ Nothing in `setup.sh` needs sudo:
 - Tools install with [pixi](https://pixi.sh) (`pixi global install`, into `~/.pixi/bin`). The script installs pixi itself if it is missing.
 - Oh My Zsh, its two plugins, TPM and nvm are plain `git clone` into `$HOME`. rustup uses its official installer with `--no-modify-path`.
 - Stow links files into `$HOME`. If stow is missing, the script installs it with pixi on x86_64. On other architectures (for example aarch64), conda-forge has no stow package, so the script builds the GNU release into `~/.local`. This build needs `perl` and `make`.
-- Programs that need a system package manager (kitty, fcitx5, deskflow, zed, cava, syncthing) are not installed. The script prints which ones are missing for the packages you selected.
+- Programs that need a system package manager (kitty, zed) are not installed. The script prints which ones are missing for the packages you selected.
 
 Before it links a file, the script moves any conflicting real file to `~/.dotfiles-backup/<timestamp>/`.
 
@@ -52,7 +52,7 @@ stow -t ~ --restow --no-folding git
 stow -t ~ -D --no-folding git
 ```
 
-`--no-folding` keeps directories that programs write into (Deskflow TLS certificates, new autostart entries) as real directories. Only the tracked files become links.
+`--no-folding` keeps directories that programs write into (for example `~/.config/gh` and `~/.t3`) as real directories. Only the tracked files become links.
 
 ## Where the lists live
 
@@ -60,7 +60,7 @@ stow -t ~ -D --no-folding git
 
 - `TOOLS`: what to install, how to detect it, which profile selects it.
 - `STOW_META`: a description and default profiles for each stow package, and what the package expects (a tool, or a program that needs root).
-- `DIR_LINKS`: directories that are linked as a whole instead of file by file. Today this is `~/.claude/plugins/claude-hud`: claude-hud opens `config.json` with `O_NOFOLLOW`, so the file must not be a symlink. The package's `.stow-local-ignore` keeps the directory out of stow, and `setup.sh` links it. claude-hud writes `transcript-cursors/` into it, and `.gitignore` covers that.
+- `DIR_LINKS`: directories that are linked as a whole instead of file by file. Today this is `~/.claude/plugins/claude-hud`: claude-hud opens `config.json` with `O_NOFOLLOW`, so the file must not be a symlink. The package's `.stow-local-ignore` keeps the directory out of stow, and `setup.sh` links it. claude-hud writes runtime directories and files into it, and `.gitignore` covers them.
 
 A new top-level directory with tracked files appears in the stow menu without any edit, off by default. Add a line to `STOW_META` to give it a description and defaults. The list of packages in this README is not kept by hand; use `./setup.sh --list`.
 
@@ -73,10 +73,8 @@ Notes for packages that need more than their description in `setup/manifest.sh`:
 | `agents` | Skills in `~/.agents/skills/`, read by pi and opencode. All skills are also linked into `~/.claude/skills`, and slide-maker into `~/.codex/skills`. `~/.gemini/config/skills.json` registers `~/.agents/skills` for Antigravity (`agy`). design-grind and before-after-review are adapted from [sago-cream/skills](https://github.com/sago-cream/skills) and stay siblings so that design-grind's `../before-after-review/SKILL.md` reference resolves. |
 | `agent` | `AGENTS.md` shared by every coding agent. `claude/.claude/CLAUDE.md` and `gemini/.gemini/GEMINI.md` point to it. |
 | `claude` | Global settings, status line and plugin config. `settings.local.json` and `~/.claude.json` stay machine-local. |
-| `pi` | Global `AGENTS.md`, `settings.json`, `models.json` (API key from `$VLLM_API_KEY`), `mcp.json`, prompt templates and extensions. Packages install through pi (`pi update --extensions`). `auth.json` and `secrets/` stay machine-local. |
+| `pi` | Global `AGENTS.md`, `settings.json`, `models.json` (API key from `$MAGPIE_KEY`, gateway addressed by its Tailscale MagicDNS name), `mcp.json`, prompt templates and extensions. Packages install through pi (`pi update --extensions`). `auth.json` and `secrets/` stay machine-local. |
 | `gemini` | Only `~/.gemini/GEMINI.md`. Auth and settings in `~/.gemini/` stay machine-local. |
-| `deskflow` | Layout and server config. `tls/` stays machine-local. |
-| `systemd-user` | Run `systemctl --user daemon-reload` after a change. |
 | `t3code` | `Ctrl+D` and `Ctrl+B` stay with the shell inside terminals. T3 Code writes through the symlink, so changes made in the app show up here. The rest of `~/.t3/` stays machine-local. |
 | `ssh` | Not tracked (real hosts and IPs). Listed only when a local `ssh/.ssh/config` exists. Keep it at mode 600. |
 | `zsh` | Expects Oh My Zsh with `zsh-autosuggestions` and `zsh-syntax-highlighting`, and Starship. Contains some machine-specific PATH entries (TeX Live, Go) that do nothing where the path is missing. |
@@ -87,7 +85,7 @@ Notes for packages that need more than their description in `setup/manifest.sh`:
 - The `bash` package is on by default on both profiles. `setup.sh` moves the existing `~/.bashrc` to the backup directory. A cluster's `~/.bashrc` usually sets modules, XDG paths and site functions: copy what you need from the backup into `~/.bashrc.local`. On a host that hands over to zsh, put interactive settings (for example conda init) in `~/.zshrc.local`, and environment variables in `~/.zshenv.local`. These three files are not tracked.
 - `git/.config/git/config` rewrites pushes to `https://github.com/...` into `git@github.com:...` (`pushInsteadOf`). A new machine needs a GitHub SSH key before it can push. Clone and fetch of public repos stay on https and need no key.
 - The same file still sets `/usr/bin/gh` as the https credential helper. With `gh` from pixi, the binary is `~/.pixi/bin/gh`, so fetch of a private repo over https cannot find the helper. Use an SSH URL for private repos on servers.
-- Your login shell on an HPC host is usually bash and cannot be changed without root. Add `exec zsh` to `~/.bashrc` (guarded by `[[ $- == *i* ]]`) to start zsh from bash.
+- Your login shell on an HPC host is usually bash and cannot be changed without root. The tracked `~/.bashrc` hands over to `~/.pixi/bin/zsh` from each interactive bash, if that file exists. A bash that zsh started stays in bash, and so does `bash --norc`.
 - pixi caches packages in `~/.cache/rattler`. On a host with a small home quota, set `PIXI_CACHE_DIR` to a larger disk before you run the script.
 
 ## Troubleshooting
@@ -108,11 +106,15 @@ These are not tracked (see `.gitignore`):
 - `ssh/.ssh/config` (real hosts and IPs).
 - `zsh/secrets.zsh`. Create it locally and source it from `.zshrc` if needed.
 - `*.local` files for per-machine overrides.
-- Runtime caches (`.zcompdump*`, `*.zwc`, TPM plugins, btop themes).
+- Runtime caches (`.zcompdump*`, `*.zwc`, TPM plugins, the runtime directories of claude-hud).
 
-Directories that hold runtime data (`gh`, `tmux/plugins`, `btop/themes`, fcitx5 caches) are never linked as a whole. Only the config files are linked, so runtime files and secrets stay out of the repo.
+Directories that hold runtime data (`gh`, `tmux/plugins`) are never linked as a whole. Only the config files are linked, so runtime files and secrets stay out of the repo.
 
-Not tracked on purpose: the GNOME settings database (dump and load it with `dconf`).
+Not tracked on purpose:
+
+- The GNOME settings database (dump and load it with `dconf`).
+- Configs of one desktop machine (Deskflow, fcitx5, cava, autostart entries, systemd user units). They hold host names, addresses and absolute paths.
+- `btop.conf`. btop writes the whole file again each time it exits.
 
 ## Operating system support
 
