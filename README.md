@@ -27,7 +27,7 @@ Nothing in `setup.sh` needs sudo:
 
 - Tools install with [pixi](https://pixi.sh) (`pixi global install`, into `~/.pixi/bin`). The script installs pixi itself if it is missing.
 - Oh My Zsh, its two plugins, TPM and nvm are plain `git clone` into `$HOME`. rustup uses its official installer with `--no-modify-path`.
-- Stow links files into `$HOME`. If stow is missing, it is installed with pixi.
+- Stow links files into `$HOME`. If stow is missing, the script installs it with pixi on x86_64. On other architectures (for example aarch64), conda-forge has no stow package, so the script builds the GNU release into `~/.local`. This build needs `perl` and `make`.
 - Programs that need a system package manager (kitty, fcitx5, deskflow, zed, cava, syncthing) are not installed. The script prints which ones are missing for the packages you selected.
 
 Before it links a file, the script moves any conflicting real file to `~/.dotfiles-backup/<timestamp>/`.

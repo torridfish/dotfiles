@@ -22,7 +22,7 @@
 #             l = local, s = server, - = off by default.
 # -----------------------------------------------------------------------------
 TOOLS=(
-"stow|stow|pixi|stow|ls|GNU Stow (required to link configs)"
+"stow|stow|fn|install_stow|ls|GNU Stow (required to link configs)"
 "git|git|pixi|git git-lfs|ls|Git and Git LFS"
 "gh|gh|pixi|gh|ls|GitHub CLI"
 "zsh|zsh|pixi|zsh|ls|Zsh"
@@ -138,6 +138,34 @@ install_tpm() {
 }
 
 # Plain clone: the official installer edits shell rc files.
+# conda-forge builds stow for linux-64 only. On other platforms (for example
+# aarch64), build the GNU release into ~/.local. stow is a Perl program, so the
+# build needs perl and make, and no compiler.
+STOW_VERSION=2.4.1
+install_stow() {
+    if [[ $(uname -m) == x86_64 ]]; then
+        ensure_pixi && run pixi global install stow
+        return
+    fi
+    if ! have perl || ! have make; then
+        error "conda-forge has no stow for $(uname -m), and the source build needs perl and make. Install stow with the system package manager."
+        return 1
+    fi
+    local url="https://ftp.gnu.org/gnu/stow/stow-$STOW_VERSION.tar.gz" tmp rc=0
+    if ${DRY_RUN:-false}; then
+        printf '  + fetch %s | tar -xz, then ./configure --prefix=%s && make install\n' "$url" "$HOME/.local"
+        return 0
+    fi
+    tmp=$(mktemp -d) || return 1
+    # configure output is hidden: it warns that Test::Output is missing, and only
+    # the test suite of stow needs that module.
+    fetch "$url" | tar -xz -C "$tmp" \
+        && (cd "$tmp/stow-$STOW_VERSION" && ./configure --prefix="$HOME/.local" >/dev/null 2>&1 && make install >/dev/null) \
+        || rc=$?
+    rm -rf "$tmp"
+    return $rc
+}
+
 install_nvm() {
     clone https://github.com/nvm-sh/nvm "$HOME/.nvm" || return 1
     info "nvm installed. Run 'nvm install --lts' in a new shell to get Node.js."
