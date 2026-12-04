@@ -7,7 +7,7 @@
 #   3. pick which stow packages to link into $HOME
 #
 # Nothing here needs sudo. Programs that only a system package manager can
-# provide (kitty, zed) are reported at the end instead of installed.
+# provide (kitty) are reported at the end instead of installed.
 # Run ./setup.sh --help for the non-interactive flags.
 # =============================================================================
 

@@ -8,7 +8,7 @@ Linux only. The same repo serves two kinds of machine:
 
 | Profile | Machine | Default selection |
 |---|---|---|
-| `local` | Workstation with a desktop | All tools and all packages, including kitty, Zed and T3 Code |
+| `local` | Workstation with a desktop | All tools and all packages, including kitty |
 | `server` | HPC or remote host, usually without sudo | CLI tools and CLI configs only |
 
 ## Quick start
@@ -28,7 +28,7 @@ Nothing in `setup.sh` needs sudo:
 - Tools install with [pixi](https://pixi.sh) (`pixi global install`, into `~/.pixi/bin`). The script installs pixi itself if it is missing.
 - Oh My Zsh, its two plugins, TPM and nvm are plain `git clone` into `$HOME`. rustup uses its official installer with `--no-modify-path`.
 - Stow links files into `$HOME`. If stow is missing, the script installs it with pixi on x86_64. On other architectures (for example aarch64), conda-forge has no stow package, so the script builds the GNU release into `~/.local`. This build needs `perl` and `make`.
-- Programs that need a system package manager (kitty, zed) are not installed. The script prints which ones are missing for the packages you selected.
+- Programs that need a system package manager (kitty) are not installed. The script prints which ones are missing for the packages you selected.
 
 Before it links a file, the script moves any conflicting real file to `~/.dotfiles-backup/<timestamp>/`.
 
@@ -113,9 +113,9 @@ Directories that hold runtime data (`gh`, `tmux/plugins`) are never linked as a 
 Not tracked on purpose:
 
 - The GNOME settings database (dump and load it with `dconf`).
-- Configs of one desktop machine (Deskflow, fcitx5, cava, autostart entries, systemd user units). They hold host names, addresses and absolute paths.
+- Configs of one desktop machine (Deskflow, fcitx5, cava, autostart entries, systemd user units, Zed). They hold host names, addresses and absolute paths. Zed also writes its list of remote projects into `settings.json`.
 - `btop.conf`. btop writes the whole file again each time it exits.
 
 ## Operating system support
 
-Developed on Ubuntu and run with the `local` profile on a SER8 mini PC without problems. The server profile has not been run on a real HPC host yet. `setup.sh` rejects other operating systems. The `Brewfile` remains from an earlier macOS setup and `setup.sh` no longer reads it.
+Developed on Ubuntu and run with the `local` profile on a SER8 mini PC. The `server` profile runs on x86_64 HPC login nodes and on an aarch64 host. `setup.sh` rejects other operating systems.

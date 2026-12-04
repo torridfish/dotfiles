@@ -68,11 +68,10 @@ STOW_META=(
 "pi|ls||pi coding agent config and extensions"
 "ssh|l||SSH client config (local file only, not tracked)"
 "starship|ls|starship|Starship prompt config"
-"t3code|l||T3 Code keybindings"
+"t3code|ls||T3 Code keybindings"
 "tmux|ls|tmux tpm|Tmux config"
 "vim|ls|vim|Vim config"
 "yazi|ls|yazi|Yazi config and plugins"
-"zed|l|sys:zed|Zed settings and keymap"
 "zsh|ls|zsh ohmyzsh starship|Zsh env and zshrc"
 )
 
