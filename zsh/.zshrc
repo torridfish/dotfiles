@@ -156,11 +156,12 @@ kitty-terminfo() {
       "H=${home:-\$HOME}; mkdir -p \"\$H/.terminfo\" && tic -x -o \"\$H/.terminfo\" /dev/stdin"
 }
 
-rcopy() {  
+rcopy() {
   # rcopy myhost ~/shots/foo.png
-  local host=$1 path=$2 mime
-  mime=$(ssh "$host" "file -b --mime-type -- $path") || return
-  ssh "$host" "cat -- $path" | wl-copy -t "$mime"
+  # Not `local path`: zsh ties the path array to PATH.
+  local host=$1 file=$2 mime
+  mime=$(ssh "$host" "file -b --mime-type -- $file") || return
+  ssh "$host" "cat -- $file" | wl-copy -t "$mime"
 }
 
 
