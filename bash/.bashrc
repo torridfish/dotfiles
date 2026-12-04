@@ -2,12 +2,46 @@
 # see /usr/share/doc/bash/examples/startup-files (in the package bash-doc)
 # for examples
 
+# Machine-specific settings (not tracked). This also runs in non-interactive
+# shells (scp, rsync), so it must not print anything.
+[ -f "$HOME/.bashrc.local" ] && . "$HOME/.bashrc.local"
+
+# T3 Code: no analytics or relay traces. Set before the interactive guard so that
+# the server that T3 starts over ssh inherits it.
+export T3CODE_TELEMETRY_ENABLED=false
+export T3CODE_OTEL_SDK_DISABLED=true
+
 # If not running interactively, don't do anything
 case $- in
     *i*) ;;
       *) return;;
 esac
 
+# --- Environment ---------------------------------------------------------------
+# Set before the hand-over to zsh below, so that zsh inherits it.
+export PATH="/usr/local/texlive/2025/bin/x86_64-linux:$PATH"
+[ -f "$HOME/.local/bin/env" ] && . "$HOME/.local/bin/env"
+[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+[ -d "$HOME/.opencode/bin" ] && export PATH="$HOME/.opencode/bin:$PATH"
+[ -d "$HOME/.pixi/bin" ] && export PATH="$HOME/.pixi/bin:$PATH"
+[ -d "$HOME/.local/bin" ] && export PATH="$HOME/.local/bin:$PATH"
+
+# T3 Code CLI (picks the newest installed runtime version)
+_t3_dir=$(ls -d "$HOME"/.t3/runtime/versions/*/ 2>/dev/null | sort -V | tail -n1)
+[ -n "$_t3_dir" ] && export PATH="${_t3_dir%/}:$PATH"
+unset _t3_dir
+
+# Secrets
+[ -s "$HOME/secrets.sh" ] && . "$HOME/secrets.sh"
+
+# Hosts where chsh is not available: a login bash hands over to the zsh from pixi.
+# `ssh -t <host> bash` is not a login shell, so it stays in bash.
+if shopt -q login_shell && [ -x "$HOME/.pixi/bin/zsh" ]; then
+    export SHELL="$HOME/.pixi/bin/zsh"
+    exec "$SHELL" -l
+fi
+
+# --- Interactive bash ----------------------------------------------------------
 # don't put duplicate lines or lines starting with space in the history.
 # See bash(1) for more options
 HISTCONTROL=ignoreboth
@@ -116,13 +150,29 @@ if ! shopt -oq posix; then
   fi
 fi
 
-export PATH="/usr/local/texlive/2025/bin/x86_64-linux:$PATH"
-. "$HOME/.local/bin/env"
-
 export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
 [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
 
-# opencode
-export PATH=/home/torridfish/.opencode/bin:$PATH
-. "$HOME/.cargo/env"
+# mdcat: page through lessi (pager with sixel/kitty image support).
+# mdcat drops images when it pages itself, so `mdcat -p` instead renders on a
+# pseudo-terminal and pipes into lessi. Override the image protocol with
+# MDCAT_IMAGE_PROTOCOL=kitty|sixel|none.
+export MDCAT_PAGER="lessi -R"
+mdcat() {
+    local a page=0 args=()
+    for a in "$@"; do
+        case "$a" in -p|--paginate) page=1 ;; *) args+=("$a") ;; esac
+    done
+    [ "$page" = 1 ] && [ -t 1 ] || { command mdcat "$@"; return; }
+    local proto="${MDCAT_IMAGE_PROTOCOL:-}"
+    if [ -z "$proto" ]; then
+        case "$TERM:$TERM_PROGRAM" in
+            *kitty*|*ghostty*|*WezTerm*) proto=kitty ;;
+            *) proto=sixel ;;
+        esac
+    fi
+    script -qec "$(printf '%q ' command mdcat --theme dark --columns "${COLUMNS:-$(tput cols)}" --image-protocol "$proto" "${args[@]}")" /dev/null </dev/null \
+        | tr -d '\r' | lessi -R
+}
+alias mdless='mdcat -p'
