@@ -94,3 +94,6 @@ export MDCAT_PAGER=lessi
 
 # agy: auto-approve all tool permissions by default (use `command agy` to bypass)
 alias agy='agy --dangerously-skip-permissions'
+
+# Machine-specific settings (not tracked): conda or mamba init, aliases.
+[ -f "$HOME/.zshrc.local" ] && . "$HOME/.zshrc.local"
