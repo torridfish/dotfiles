@@ -341,9 +341,13 @@ link_legacy() {
             is_link_to "$target" "$HOME/$rel" && { info "Removing ~/$legacy ($pkg reads ~/$rel)"; run rm "$target"; continue; }
             [[ -e $target || -L $target ]] || continue
         else
-            is_link_to "$target" "$HOME/$rel" && continue
+            [[ -L $target && "$(readlink "$target")" == "$rel" ]] && continue
         fi
-        if [[ -e $target || -L $target ]]; then
+        if is_link_to "$target" "$HOME/$rel"; then
+            # Same file through another link (for example an absolute one, which
+            # stow 2.3 reports as a BUG): replace it with the relative link.
+            run rm "$target"
+        elif [[ -e $target || -L $target ]]; then
             warn "Backing up ~/$legacy -> $BACKUP_ROOT/$legacy (it hides ~/$rel)"
             if ! $DRY_RUN; then
                 mkdir -p "$BACKUP_ROOT/$(dirname "$legacy")"
