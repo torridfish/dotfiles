@@ -26,3 +26,8 @@
 [credential "https://gist.github.com"]
 	helper = 
 	helper = !/usr/bin/gh auth git-credential
+# Machine-specific settings (not tracked), for example a credential helper for a
+# gh binary that is not /usr/bin/gh. Read last, so its values win. A missing
+# file is ignored.
+[include]
+    path = ~/.config/git/config.local
