@@ -41,7 +41,10 @@ Before it links a file, the script moves any conflicting real file to `~/.dotfil
 ./setup.sh --unstow --stow zsh              # remove the links of one package
 ./setup.sh --dry-run                        # print every command, change nothing
 ./setup.sh --list                           # show tools and packages
+./setup.sh --status                         # what is linked on this host
 ```
+
+`--status` changes nothing. For each package it shows whether the package is linked, partly linked or not linked, and lists the files that are missing, real files or links to somewhere else. It also lists files that hide or override a linked config (see `LEGACY_LINKS` and `SHADOWS` below). It exits with 1 when a package of the profile is not fully linked or a config is hidden, so a script can use it as a check.
 
 `--tools` and `--stow` accept a comma-separated list, `all` or `none`. A category that you do not give uses the profile default. Any of these flags turns the menus off. Run `./setup.sh --help` for all flags.
 
@@ -61,6 +64,9 @@ stow -t ~ -D --no-folding git
 - `TOOLS`: what to install, how to detect it, which profile selects it.
 - `STOW_META`: a description and default profiles for each stow package, and what the package expects (a tool, or a program that needs root).
 - `DIR_LINKS`: directories that are linked as a whole instead of file by file. Today this is `~/.claude/plugins/claude-hud`: claude-hud opens `config.json` with `O_NOFOLLOW`, so the file must not be a symlink. The package's `.stow-local-ignore` keeps the directory out of stow, and `setup.sh` links it. claude-hud writes runtime directories and files into it, and `.gitignore` covers them.
+
+- `LEGACY_LINKS`: the home-directory path (`~/.vimrc`, `~/.tmux.conf`) for a program that is too old to read the `~/.config` path of its package. After it links the package, `setup.sh` tests the program on `PATH`. If the program does not read the `~/.config` path, the script links the legacy path to it. If the program reads it, the legacy path must not exist, because tmux 3.2 and newer loads both files. In both cases, a real file at the legacy path moves to the backup directory.
+- `SHADOWS`: files that override a linked config, for example `~/.gitconfig`. `--status` reports them. `setup.sh` does not move them, because they can hold settings that are not in this repo.
 
 A new top-level directory with tracked files appears in the stow menu without any edit, off by default. Add a line to `STOW_META` to give it a description and defaults. The list of packages in this README is not kept by hand; use `./setup.sh --list`.
 

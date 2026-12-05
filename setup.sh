@@ -38,6 +38,7 @@ DRY_RUN=false
 NO_GUM=false
 UNSTOW=false
 LIST=false
+STATUS=false
 PROFILE=""
 TOOLS_ARG=""     # empty = not given; "none" = nothing
 STOW_ARG=""
@@ -58,6 +59,10 @@ With no options the script is interactive.
   --unstow                 Remove the links of the selected stow packages.
   --dry-run                Print every command, change nothing.
   --list                   Show tools and stow packages with their defaults.
+  --status                 Show which stow packages are linked on this host,
+                           and files that hide a linked config. Changes nothing.
+                           Exits 1 if a package of the profile is not fully
+                           linked or a config is hidden.
   --no-gum                 Use plain bash menus.
   -h, --help               Show this help.
 
@@ -65,6 +70,7 @@ Examples:
   ./setup.sh                                  # interactive
   ./setup.sh -y --profile server              # HPC login node, all defaults
   ./setup.sh -y --tools none --stow git,zsh   # only link two packages
+  ./setup.sh --status                         # what is linked on this host
 EOF
 }
 
@@ -77,6 +83,7 @@ while (( $# )); do
         --unstow)   UNSTOW=true ;;
         --dry-run)  DRY_RUN=true ;;
         --list)     LIST=true ;;
+        --status)   STATUS=true ;;
         --no-gum)   NO_GUM=true ;;
         -h|--help)  usage; exit 0 ;;
         *) error "Unknown option: $1"; usage >&2; exit 1 ;;
@@ -281,12 +288,14 @@ stow_pkg() {
     if $UNSTOW; then
         run stow -d "$SCRIPT_DIR" -t "$HOME" -D --no-folding "$pkg" || return 1
         link_dirs "$pkg"
+        link_legacy "$pkg"
         return 0
     fi
     check_folded "$pkg" || return 1
     backup_conflicts "$pkg"
     stow_apply "$pkg" || return 1
     link_dirs "$pkg"
+    link_legacy "$pkg"
 }
 
 # Run stow. backup_conflicts cannot predict every case stow rejects (for example
@@ -312,6 +321,132 @@ stow_apply() {
     fi
     [[ -n $out ]] && printf '%s\n' "$out" >&2
     return "$rc"
+}
+
+# Make the legacy path of one package match what the program on PATH reads
+# (see LEGACY_LINKS in setup/manifest.sh).
+link_legacy() {
+    local pkg=$1 entry p legacy rel check target rc
+    for entry in "${LEGACY_LINKS[@]}"; do
+        IFS='|' read -r p legacy rel check <<<"$entry"
+        [[ $p == "$pkg" ]] || continue
+        target="$HOME/$legacy"
+        if $UNSTOW; then
+            [[ -L $target && "$(readlink "$target")" == "$rel" ]] && run rm "$target"
+            continue
+        fi
+        "$check"; rc=$?
+        (( rc == 2 )) && continue
+        if (( rc == 0 )); then
+            is_link_to "$target" "$HOME/$rel" && { info "Removing ~/$legacy ($pkg reads ~/$rel)"; run rm "$target"; continue; }
+            [[ -e $target || -L $target ]] || continue
+        else
+            is_link_to "$target" "$HOME/$rel" && continue
+        fi
+        if [[ -e $target || -L $target ]]; then
+            warn "Backing up ~/$legacy -> $BACKUP_ROOT/$legacy (it hides ~/$rel)"
+            if ! $DRY_RUN; then
+                mkdir -p "$BACKUP_ROOT/$(dirname "$legacy")"
+                mv "$target" "$BACKUP_ROOT/$legacy"
+            fi
+        fi
+        if (( rc != 0 )); then
+            info "Linking ~/$legacy -> ~/$rel ($pkg does not read ~/$rel)"
+            run ln -s "$rel" "$target"
+        fi
+    done
+}
+
+# True if PATH is a symlink that resolves to the same file as TARGET.
+is_link_to() {
+    [[ -L $1 && -e $2 && "$(readlink -f "$1")" == "$(readlink -f "$2")" ]]
+}
+
+# -----------------------------------------------------------------------------
+# Status (--status): read-only report of what is linked on this host
+# -----------------------------------------------------------------------------
+# Files of PKG that stow links (relative to $HOME). Skips the names that stow
+# ignores by default and the DIR_LINKS directories.
+pkg_files() {
+    local pkg=$1 rel
+    while IFS= read -r rel; do
+        case $rel in
+            .stow-local-ignore|README*|LICENSE*|COPYING|.gitignore|*/.gitignore) continue ;;
+        esac
+        is_dir_link_path "$pkg" "$rel" && continue
+        printf '%s\n' "$rel"
+    done < <(cd "$SCRIPT_DIR/$pkg" && find . \( -type f -o -type l \) | sed 's|^\./||' | sort)
+}
+
+# status_file PKG REL -> prints ok|missing|real|elsewhere
+# ok also covers a file reached through a linked parent directory.
+status_file() {
+    local src="$SCRIPT_DIR/$1/$2" target="$HOME/$2"
+    if [[ -e $target && "$(readlink -f "$target")" == "$(readlink -f "$src")" ]]; then
+        echo ok
+    elif [[ -L $target ]]; then
+        echo elsewhere
+    elif [[ -e $target ]]; then
+        echo real
+    else
+        echo missing
+    fi
+}
+
+show_status() {
+    local letter=$1 pkg rel st n_ok n_all state def bad=0 entry p legacy check rc
+    local -a problems
+    printf 'Stow packages (* = default for the %s profile)\n' "$PROFILE"
+    for pkg in "${S_IDS[@]}"; do
+        n_ok=0; n_all=0; problems=()
+        while IFS= read -r rel; do
+            n_all=$((n_all + 1))
+            st=$(status_file "$pkg" "$rel")
+            if [[ $st == ok ]]; then n_ok=$((n_ok + 1)); else problems+=("$st: ~/$rel"); fi
+        done < <(pkg_files "$pkg")
+        for entry in "${DIR_LINKS[@]}"; do
+            [[ ${entry%%:*} == "$pkg" ]] || continue
+            rel=${entry#*:}; n_all=$((n_all + 1))
+            if is_link_to "$HOME/$rel" "$SCRIPT_DIR/$pkg/$rel"; then n_ok=$((n_ok + 1)); else problems+=("not linked: ~/$rel"); fi
+        done
+        if (( n_ok == n_all )); then state=linked
+        elif (( n_ok == 0 )); then state="not linked"
+        else state="partly linked ($n_ok/$n_all)"
+        fi
+        def=" "; [[ ${S_PROF[$pkg]} == *"$letter"* ]] && def="*"
+        printf '  %s %-13s %s\n' "$def" "$pkg" "$state"
+        # Details for a package that is in use or expected; a package that is
+        # off and not linked at all is a normal state.
+        if [[ $state != linked && ( $def == "*" || $n_ok -gt 0 ) ]]; then
+            printf '        %s\n' "${problems[@]}"
+            bad=1
+        fi
+    done
+
+    printf '\nFiles that hide or override a linked config\n'
+    local found=false
+    for entry in "${LEGACY_LINKS[@]}"; do
+        IFS='|' read -r p legacy rel check <<<"$entry"
+        [[ "$(status_file "$p" "$rel")" == ok ]] || continue
+        "$check"; rc=$?
+        (( rc == 2 )) && continue
+        if (( rc == 0 )) && [[ -e $HOME/$legacy || -L $HOME/$legacy ]]; then
+            printf '  ~/%s exists, and %s also reads ~/%s (fix: ./setup.sh -y --tools none --stow %s)\n' "$legacy" "$p" "$rel" "$p"
+            found=true
+        elif (( rc != 0 )) && ! is_link_to "$HOME/$legacy" "$HOME/$rel"; then
+            printf '  %s does not read ~/%s, and ~/%s is not linked to it (fix: ./setup.sh -y --tools none --stow %s)\n' "$p" "$rel" "$legacy" "$p"
+            found=true
+        fi
+    done
+    for entry in "${SHADOWS[@]}"; do
+        IFS='|' read -r p legacy rel <<<"$entry"
+        [[ -e $HOME/$legacy && ! -L $HOME/$legacy ]] || continue
+        printf '  ~/%s overrides %s\n' "$legacy" "$rel"
+        found=true
+    done
+    $found || printf '  (none)\n'
+    $found && bad=1
+    return "$bad"
 }
 
 # -----------------------------------------------------------------------------
@@ -349,6 +484,7 @@ main() {
 
     if [[ -z $PROFILE ]]; then PROFILE=$(detect_profile); fi
     [[ $PROFILE == local || $PROFILE == server ]] || { error "--profile must be local or server"; exit 1; }
+    if $STATUS; then show_status "$(profile_letter "$PROFILE")"; exit; fi
 
     local interactive=true
     if $YES || [[ -n $TOOLS_ARG || -n $STOW_ARG ]]; then interactive=false; fi

@@ -90,6 +90,48 @@ DIR_LINKS=(
 "claude:.claude/plugins/claude-hud"
 )
 
+# -----------------------------------------------------------------------------
+# LEGACY_LINKS: the home-directory config path, for programs that are too old to
+# read the ~/.config path that the package links.
+#   package|legacy path|linked path|check function
+#
+# The check function tests the program on PATH: 0 = it reads the linked path,
+# 1 = it does not, 2 = the program is missing (nothing changes). When the program
+# reads the linked path, the legacy path must not exist: tmux 3.2 and newer loads
+# both files, so the config would load twice. Otherwise setup.sh links the legacy
+# path to the linked path. A real file at the legacy path moves to the backup
+# directory in both cases.
+# -----------------------------------------------------------------------------
+LEGACY_LINKS=(
+"vim|.vimrc|.config/vim/vimrc|vim_reads_xdg"
+"tmux|.tmux.conf|.config/tmux/tmux.conf|tmux_reads_xdg"
+)
+
+# Vim reads ~/.config/vim/vimrc from 9.1.0327 on.
+vim_reads_xdg() {
+    have vim || return 2
+    vim -Nu NONE -i NONE -es -c 'if has("patch-9.1.0327") | qall! | else | cquit! | endif' \
+        </dev/null >/dev/null 2>&1
+}
+
+# tmux reads ~/.config/tmux/tmux.conf from 3.2 on. `tmux -V` prints for example
+# "tmux 3.0a" or "tmux next-3.6".
+tmux_reads_xdg() {
+    have tmux || return 2
+    local major minor
+    read -r major minor < <(tmux -V | sed -En 's/^tmux [^0-9]*([0-9]+)\.([0-9]+).*/\1 \2/p')
+    [[ -n ${major:-} ]] || return 1
+    (( major > 3 || (major == 3 && minor >= 2) ))
+}
+
+# Extra files that override a linked config when they exist. --status reports
+# them; setup.sh does not move them, because they can hold settings that are
+# not in the repo.
+#   package|path under HOME|what it overrides
+SHADOWS=(
+"git|.gitconfig|~/.config/git/config (git reads ~/.gitconfig later, so its values win)"
+)
+
 # =============================================================================
 # Installer functions (used by `fn` and `post` methods above).
 # They rely on helpers from setup/lib.sh: run, clone, fetch, info, warn.
