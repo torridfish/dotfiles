@@ -8,7 +8,7 @@
   "extensions": ["-builtin:llama.cpp"],
   "theme": "dark",
   "markdown": {
-    "mermaid": "off"
+    "mermaid": "streaming"
   },
   "defaultThinkingLevel": "high",
   "tuiMode": "fullscreen",
