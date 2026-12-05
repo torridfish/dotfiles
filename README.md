@@ -106,7 +106,7 @@ These are not tracked (see `.gitignore`):
 
 - `gh/.config/gh/hosts.yml` (login tokens). Only `config.yml` is linked.
 - `ssh/.ssh/config` (real hosts and IPs).
-- `zsh/secrets.zsh`. Create it locally and source it from `.zshrc` if needed.
+- `~/secrets.sh`: API keys and tokens as `export NAME=value` lines, at mode 600. bash (`.bashrc`) and zsh (`.zshenv`) read it, also in non-interactive shells. Keep it in `$HOME`, not in this repo.
 - `*.local` files for per-machine overrides.
 - Runtime caches (`.zcompdump*`, `*.zwc`, TPM plugins, the runtime directories of claude-hud).
 

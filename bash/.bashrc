@@ -20,6 +20,10 @@ _path_prepend "$HOME/.local/bin"
 _path_prepend "$HOME/.pixi/bin"
 export PATH
 
+# Secrets (not tracked): `export NAME=value` lines in ~/secrets.sh, shared with
+# zsh. Also read by non-interactive bash, like zsh reads it from .zshenv.
+[ -f "$HOME/secrets.sh" ] && . "$HOME/secrets.sh"
+
 # If not running interactively, don't do anything
 case $- in
     *i*) ;;
@@ -34,9 +38,6 @@ _path_prepend /usr/local/texlive/2025/bin/x86_64-linux
 _t3_dir=$(ls -d "$HOME"/.t3/runtime/versions/*/ 2>/dev/null | sort -V | tail -n1)
 [ -n "$_t3_dir" ] && _path_prepend "${_t3_dir%/}"
 unset _t3_dir
-
-# Secrets
-[ -s "$HOME/secrets.sh" ] && . "$HOME/secrets.sh"
 
 # Machine-specific settings (not tracked). On a host that hands over to zsh, only
 # exported variables reach zsh: put functions, aliases and conda or mamba init

@@ -17,8 +17,9 @@ path+=(/usr/local/bin /usr/bin /bin)
 [[ $CONDA_PREFIX == $HOME/.pixi/envs/zsh ]] && unset CONDA_PREFIX CONDA_SHLVL
 path=(${path:#$HOME/.pixi/envs/zsh/bin})
 
-# Secrets files
-[ -f "$HOME/secrets.zsh" ] && . "$HOME/secrets.zsh"
+# Secrets (not tracked): `export NAME=value` lines in ~/secrets.sh, shared with
+# bash. Keep the file at mode 600.
+[ -f "$HOME/secrets.sh" ] && . "$HOME/secrets.sh"
 
 # Lmod: `module` is a shell function, so zsh needs its own init file. The login
 # bash sets LMOD_PKG before it hands over to zsh.
