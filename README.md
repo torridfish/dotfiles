@@ -84,7 +84,8 @@ Notes for packages that need more than their description in `setup/manifest.sh`:
 | `t3code` | `Ctrl+D` and `Ctrl+B` stay with the shell inside terminals. T3 Code writes through the symlink, so changes made in the app show up here. The rest of `~/.t3/` stays machine-local. |
 | `ssh` | Not tracked (real hosts and IPs). Listed only when a local `ssh/.ssh/config` exists. Keep it at mode 600. |
 | `zsh` | Expects Oh My Zsh with `zsh-autosuggestions` and `zsh-syntax-highlighting`, and Starship. Contains some machine-specific PATH entries (TeX Live, Go) that do nothing where the path is missing. |
-| `tmux` | Expects TPM at `~/.tmux/plugins/tpm`. Select the `tpm` tool to install it and the plugins. |
+| `tmux` | Expects TPM at `~/.tmux/plugins/tpm`. Select the `tpm` tool to install it and the plugins. tmux older than 3.2 does not read `~/.config/tmux/tmux.conf`, so `setup.sh` links `~/.tmux.conf` to it (see `LEGACY_LINKS`). Options that tmux 3.0a does not know are inside `%if` version blocks. |
+| `vim` | Vim older than 9.1.0327 does not read `~/.config/vim/vimrc`, so `setup.sh` links `~/.vimrc` to it. Plugins use vim-plug: select the `vimplug` tool to install it into `~/.vim` and run `:PlugInstall`. vim-oscyank copies each yank to the local clipboard over OSC 52. |
 
 ## Server notes
 

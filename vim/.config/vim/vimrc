@@ -11,13 +11,28 @@ set softtabstop=4
 set autoindent
 set smartindent
 
+" Plugins, with vim-plug (setup.sh tool `vimplug`). The plugin files live in
+" ~/.vim on every host: a Vim that reads ~/.config/vim (9.1.0327 or newer) does
+" not put ~/.vim on 'runtimepath' by itself.
+set runtimepath^=~/.vim
+if filereadable(expand('~/.vim/autoload/plug.vim'))
+    call plug#begin('~/.vim/plugged')
+    Plug 'ojroques/vim-oscyank'
+    call plug#end()
+endif
+
 set foldmethod=indent
 set foldcolumn=2
 set foldlevel=99
 
 syntax on
 set termguicolors
-colorscheme habamax
+" habamax comes with Vim 9.0 and newer.
+try
+    colorscheme habamax
+catch /E185/
+    colorscheme desert
+endtry
 hi Normal ctermbg=NONE guibg=NONE
 hi NonText ctermbg=NONE guibg=NONE
 hi LineNr ctermbg=NONE guibg=NONE
@@ -30,3 +45,10 @@ vnoremap <A-Down> :m '>+1<CR>gv=gv
 vnoremap <A-Up> :m '<-2<CR>gv=gv
 inoremap <A-Down> <Esc>:m .+1<CR>==gi
 inoremap <A-Up> <Esc>:m .-2<CR>==gi
+
+" Copy each yank without a named register to the local clipboard over OSC 52
+" (vim-oscyank). This also works over ssh and inside tmux.
+augroup osc_yank
+    autocmd!
+    autocmd TextYankPost * if v:event.operator is 'y' && v:event.regname is '' && exists(':OSCYankRegister') | execute 'OSCYankRegister "' | endif
+augroup END

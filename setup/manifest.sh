@@ -34,6 +34,7 @@ TOOLS=(
 "uv|uv|pixi|uv|ls|Python package and venv manager"
 "ohmyzsh|~/.oh-my-zsh|fn|install_ohmyzsh|ls|Oh My Zsh with autosuggestions and syntax highlighting"
 "tpm|~/.tmux/plugins/tpm|post|install_tpm|ls|Tmux Plugin Manager and the plugins in tmux.conf"
+"vimplug|~/.vim/autoload/plug.vim|post|install_vimplug|ls|vim-plug and the plugins in vimrc"
 "nvm|~/.nvm|fn|install_nvm|-|nvm (Node.js version manager)"
 "bun|bun|pixi|bun|-|Bun JavaScript runtime"
 "pnpm|pnpm|pixi|pnpm|-|pnpm package manager"
@@ -199,6 +200,33 @@ install_stow() {
         || rc=$?
     rm -rf "$tmp"
     return $rc
+}
+
+# vim-plug goes into ~/.vim on every host (vimrc puts ~/.vim on 'runtimepath').
+# PlugInstall runs headless with the linked vimrc.
+install_vimplug() {
+    local plug="$HOME/.vim/autoload/plug.vim"
+    local vimrc="$HOME/.config/vim/vimrc"
+    if [[ ! -f $plug ]]; then
+        if ${DRY_RUN:-false}; then
+            printf '  + fetch vim-plug into %s\n' "$plug"
+        else
+            mkdir -p "$(dirname "$plug")"
+            fetch https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim >"$plug.tmp" \
+                && mv "$plug.tmp" "$plug" || { rm -f "$plug.tmp"; return 1; }
+        fi
+    fi
+    if ! have vim || [[ ! -f $vimrc ]]; then
+        warn "Skipping vim plugins (vim or $vimrc missing); run :PlugInstall inside vim later"
+        return 0
+    fi
+    if ${DRY_RUN:-false}; then
+        printf '  + vim -es -c "PlugInstall --sync" (vimrc: %s)\n' "$vimrc"
+        return 0
+    fi
+    vim -Nu "$vimrc" -i NONE -es -c 'PlugInstall --sync' -c 'qall!' </dev/null >/dev/null 2>&1 \
+        || warn "vim plugin install failed; run :PlugInstall inside vim"
+    return 0
 }
 
 install_nvm() {
