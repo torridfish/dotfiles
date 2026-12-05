@@ -8,29 +8,31 @@ Linux only. The same repo serves two kinds of machine:
 
 | Profile | Machine | Default selection |
 |---|---|---|
-| `local` | Workstation with a desktop | All tools and all packages, including kitty |
+| `local` | Workstation with a desktop | Desktop and CLI defaults, including the kitty config |
 | `server` | HPC or remote host, usually without sudo | CLI tools and CLI configs only |
+
+The optional nvm, Bun, pnpm and rustup installers are off by default on both profiles. Use `./setup.sh --list` for the full selection.
 
 ## Quick start
 
 ```bash
-git clone git@github.com:torridfish/dotfiles.git ~/Code/dotfiles
+git clone https://github.com/torridfish/dotfiles.git ~/Code/dotfiles
 cd ~/Code/dotfiles
 ./setup.sh
 ```
 
 The script is interactive. It asks for a profile, then shows two checklists: tools to install and stow packages to link. Items that fit the profile start selected, and tools that are already installed start unselected. After a summary you confirm once, and then it runs.
 
-If [gum](https://github.com/charmbracelet/gum) is missing, the script offers to download it to `~/.local/bin` for nicer menus. Press `x` to toggle an item in gum. Without gum, the menus are plain bash: type item numbers to toggle them.
+If [gum](https://github.com/charmbracelet/gum) is missing, the script offers to download it to `~/.local/bin` for nicer menus. Dry runs use the plain menus when gum is missing. Press `x` to toggle an item in gum. Without gum, the menus are plain bash: type item numbers to toggle them.
 
 Nothing in `setup.sh` needs sudo:
 
 - Tools install with [pixi](https://pixi.sh) (`pixi global install`, into `~/.pixi/bin`). The script installs pixi itself if it is missing.
-- Oh My Zsh, its two plugins, TPM and nvm are plain `git clone` into `$HOME`. rustup uses its official installer with `--no-modify-path`.
+- Oh My Zsh, its two plugins, TPM and nvm are plain `git clone` into `$HOME`. rustup uses its official installer with `--no-modify-path`. The `vimplug` tool fetches vim-plug and runs `PlugInstall --sync` with the linked vimrc.
 - Stow links files into `$HOME`. If stow is missing, the script installs it with pixi on x86_64. On other architectures (for example aarch64), conda-forge has no stow package, so the script builds the GNU release into `~/.local`. This build needs `perl` and `make`.
 - Programs that need a system package manager (kitty) are not installed. The script prints which ones are missing for the packages you selected.
 
-Before it links a file, the script moves any conflicting real file to `~/.dotfiles-backup/<timestamp>/`.
+Before linking, the script backs up conflicts at managed file paths, directory links, and legacy paths under `~/.dotfiles-backup/<timestamp>/`. A file or external symlink blocking an ancestor directory must be moved aside manually.
 
 ## Non-interactive use
 
@@ -46,7 +48,9 @@ Before it links a file, the script moves any conflicting real file to `~/.dotfil
 
 `--status` changes nothing. For each package it shows whether the package is linked, partly linked or not linked, and lists the files that are missing, real files or links to somewhere else. It also lists files that hide or override a linked config (see `LEGACY_LINKS` and `SHADOWS` below). It exits with 1 when a package of the profile is not fully linked or a config is hidden, so a script can use it as a check.
 
-`--tools` and `--stow` accept a comma-separated list, `all` or `none`. A category that you do not give uses the profile default. Any of these flags turns the menus off. Run `./setup.sh --help` for all flags.
+`--tools` and `--stow` accept a comma-separated list, `all` or `none`. A category you omit uses the profile default. Providing either flag turns the menus off. SSH sessions default to `server` even with X forwarding. Use `--profile local` to select the desktop defaults explicitly. Run `./setup.sh --help` for all flags.
+
+`--unstow` removes the selected package links (including its directory and legacy links). To restore an original file, unlink the package, choose the backup timestamp, and copy the saved file back to its original path under `$HOME`.
 
 To use one package without the script:
 
@@ -76,26 +80,25 @@ Notes for packages that need more than their description in `setup/manifest.sh`:
 
 | Package | Note |
 |---|---|
-| `agents` | Skills in `~/.agents/skills/`, read by pi and opencode. All skills are also linked into `~/.claude/skills`, and slide-maker into `~/.codex/skills`. `~/.gemini/config/skills.json` registers `~/.agents/skills` for Antigravity (`agy`). design-grind and before-after-review are adapted from [sago-cream/skills](https://github.com/sago-cream/skills) and stay siblings so that design-grind's `../before-after-review/SKILL.md` reference resolves. |
+| `agents` | Skills in `~/.agents/skills/`, read by pi and opencode. All skills are also linked into `~/.claude/skills`, and slide-maker and paper-annotate into `~/.codex/skills`. `~/.gemini/config/skills.json` registers `~/.agents/skills` for Antigravity (`agy`). design-grind and before-after-review are adapted from [sago-cream/skills](https://github.com/sago-cream/skills) and stay siblings so that design-grind's `../before-after-review/SKILL.md` reference resolves. |
 | `agent` | `AGENTS.md` shared by every coding agent. `claude/.claude/CLAUDE.md` and `gemini/.gemini/GEMINI.md` point to it. |
 | `claude` | Global settings, status line and plugin config. `settings.local.json` and `~/.claude.json` stay machine-local. |
 | `pi` | Global `AGENTS.md`, `settings.json`, `models.json` (API key from `$MAGPIE_KEY`, gateway addressed by its Tailscale MagicDNS name), `mcp.json`, prompt templates and extensions. Packages install through pi (`pi update --extensions`). `auth.json` and `secrets/` stay machine-local. |
 | `gemini` | Only `~/.gemini/GEMINI.md`. Auth and settings in `~/.gemini/` stay machine-local. |
 | `t3code` | `Ctrl+D` and `Ctrl+B` stay with the shell inside terminals. T3 Code writes through the symlink, so changes made in the app show up here. The rest of `~/.t3/` stays machine-local. |
 | `ssh` | Not tracked (real hosts and IPs). Listed only when a local `ssh/.ssh/config` exists. Keep it at mode 600. |
-| `zsh` | Expects Oh My Zsh with `zsh-autosuggestions` and `zsh-syntax-highlighting`, and Starship. Contains some machine-specific PATH entries (TeX Live, Go) that do nothing where the path is missing. |
+| `zsh` | Expects Oh My Zsh with `zsh-autosuggestions` and `zsh-syntax-highlighting`, and Starship. Adds installed tool directories before system directories while keeping the order of inherited PATH entries. |
 | `tmux` | Expects TPM at `~/.tmux/plugins/tpm`. Select the `tpm` tool to install it and the plugins. tmux older than 3.2 does not read `~/.config/tmux/tmux.conf`, so `setup.sh` links `~/.tmux.conf` to it (see `LEGACY_LINKS`). Options that tmux 3.0a does not know are inside `%if` version blocks. |
-| `vim` | Vim older than 9.1.0327 does not read `~/.config/vim/vimrc`, so `setup.sh` links `~/.vimrc` to it. Plugins use vim-plug: select the `vimplug` tool to install it into `~/.vim` and run `:PlugInstall`. vim-oscyank copies each yank to the local clipboard over OSC 52. |
+| `vim` | Vim older than 9.1.0327 does not read `~/.config/vim/vimrc`, so `setup.sh` links `~/.vimrc` to it. Select `vimplug` to install vim-plug into `~/.vim` and install the plugins. vim-oscyank copies each yank to the local clipboard over OSC 52. |
 
 ## Server notes
 
-- The `bash` package is on by default on both profiles. `setup.sh` moves the existing `~/.bashrc` to the backup directory. A cluster's `~/.bashrc` usually sets modules, XDG paths and site functions: copy what you need from the backup into `~/.bashrc.local`. On a host that hands over to zsh, put interactive settings (for example conda init) in `~/.zshrc.local`, and environment variables in `~/.zshenv.local`. Each zsh reads `~/.zshenv.local`, also `ssh host cmd`, so it must not print anything. These three files are not tracked.
+- The `bash` package is on by default on both profiles. `setup.sh` moves the existing `~/.bashrc` to the backup directory. A cluster's `~/.bashrc` usually sets modules, XDG paths and site functions: copy what you need from the backup. Only exported variables in `~/.bashrc.local` reach Zsh. On a host that hands over to zsh, put interactive settings (for example conda init) in `~/.zshrc.local`, and environment variables in `~/.zshenv.local`. Each zsh reads `~/.zshenv.local`, also `ssh host cmd`, so it must not print anything. These three files are not tracked.
 - `git/.config/git/config` rewrites pushes to `https://github.com/...` into `git@github.com:...` (`pushInsteadOf`). A new machine needs a GitHub SSH key before it can push. Clone and fetch of public repos stay on https and need no key.
-- The same file sets `/usr/bin/gh` as the https credential helper. On a host where gh is somewhere else, put the helper in `~/.config/git/config.local` (not tracked; the tracked config includes it last, so it wins). An empty `helper =` line first clears the tracked helper.
+- The same file uses `gh` from PATH as the HTTPS credential helper. For callers without `gh` on PATH, set an absolute helper in `~/.config/git/config.local`. An empty `helper =` line first clears the inherited helper.
 - Remove an old `~/.gitconfig`: git reads it after `~/.config/git/config`, so its values win. `./setup.sh --status` reports it.
-- Your login shell on an HPC host is usually bash and cannot be changed without root. The tracked `~/.bashrc` hands over to `~/.pixi/bin/zsh` from each interactive bash on a terminal, if zsh runs. bash stays for `bash -ic <command>`, for a bash that zsh started, and when `~/.no-zsh` exists.
+- Your login shell on an HPC host is usually bash and cannot be changed without root. On an interactive terminal, `~/.bashrc` prefers the Zsh binary inside the pixi environment, then system Zsh. The direct binary preserves active Conda and micromamba state, including when a new tmux pane starts `$SHELL`. Bash stays in control for `bash -ic <command>`, for a Bash that Zsh started, and when `~/.no-zsh` exists.
 - If zsh does not start on a host, get a bash with `ssh -t <host> bash --norc`. To turn the hand-over off until you remove the file, run `ssh <host> touch .no-zsh`.
-- `~/.bashrc.local` runs in an interactive bash, immediately before the hand-over. Only exported variables reach zsh. Put functions, aliases and conda init in `~/.zshrc.local`.
 - pixi caches packages in `~/.cache/rattler`. On a host with a small home quota, set `PIXI_CACHE_DIR` to a larger disk before you run the script.
 
 ## Troubleshooting
@@ -116,9 +119,9 @@ These are not tracked (see `.gitignore`):
 - `ssh/.ssh/config` (real hosts and IPs).
 - `~/secrets.sh`: API keys and tokens as `export NAME=value` lines, at mode 600. bash (`.bashrc`) and zsh (`.zshenv`) read it, also in non-interactive shells. Keep it in `$HOME`, not in this repo.
 - `*.local` files for per-machine overrides.
-- Runtime caches (`.zcompdump*`, `*.zwc`, TPM plugins, the runtime directories of claude-hud).
+- Runtime caches (`.zcompdump*`, `*.zwc`, and the runtime directories of claude-hud).
 
-Directories that hold runtime data (`gh`, `tmux/plugins`) are never linked as a whole. Only the config files are linked, so runtime files and secrets stay out of the repo.
+GitHub CLI links only its config file, and TPM installs plugins directly into `~/.tmux/plugins`. This keeps runtime files and secrets outside the repo.
 
 Not tracked on purpose:
 

@@ -77,7 +77,7 @@ STOW_META=(
 )
 
 # Top-level directories that are never stow packages.
-STOW_EXCLUDE=(setup node_modules)
+STOW_EXCLUDE=(setup)
 
 # -----------------------------------------------------------------------------
 # DIR_LINKS: directories that are linked as a whole instead of file by file.
@@ -173,7 +173,6 @@ install_tpm() {
     return 0
 }
 
-# Plain clone: the official installer edits shell rc files.
 # conda-forge builds stow for linux-64 only. On other platforms (for example
 # aarch64), build the GNU release into ~/.local. stow is a Perl program, so the
 # build needs perl and make, and no compiler.
@@ -229,6 +228,7 @@ install_vimplug() {
     return 0
 }
 
+# Plain clone: the official installer edits shell rc files.
 install_nvm() {
     clone https://github.com/nvm-sh/nvm "$HOME/.nvm" || return 1
     info "nvm installed. Run 'nvm install --lts' in a new shell to get Node.js."

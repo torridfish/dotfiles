@@ -22,12 +22,11 @@
     pushInsteadOf = https://github.com/
 [credential "https://github.com"]
 	helper = 
-	helper = !/usr/bin/gh auth git-credential
+	helper = !gh auth git-credential
 [credential "https://gist.github.com"]
 	helper = 
-	helper = !/usr/bin/gh auth git-credential
-# Machine-specific settings (not tracked), for example a credential helper for a
-# gh binary that is not /usr/bin/gh. Read last, so its values win. A missing
-# file is ignored.
+	helper = !gh auth git-credential
+# Read machine-specific settings last. For example, a caller without gh on PATH
+# can use an absolute credential helper here. A missing file is ignored.
 [include]
     path = ~/.config/git/config.local

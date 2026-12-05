@@ -1,21 +1,40 @@
-# PATH. A directory that is already on PATH keeps its position: a module, venv
-# or conda directory that the parent process put first stays first in a nested
-# zsh. The system directories go last, as a fallback for an empty or minimal
-# inherited PATH.
+# Keep inherited PATH precedence. Insert missing tool directories immediately
+# before the first system directory, including for non-interactive SSH.
 typeset -U path PATH
-path_add() { [[ -d $1 ]] && (( ! ${path[(Ie)$1]} )) && path=($1 $path); return 0 }
-path_add "$HOME/.cargo/bin"
-path_add "$HOME/.local/bin"
-path_add "$HOME/.pixi/bin"
-path+=(/usr/local/bin /usr/bin /bin)
+path=("${(@)path:#}")
+path_add() {
+  local dir=$1 entry
+  local -a updated=()
+  [[ -d $dir ]] || return 0
+  for entry in "$path[@]"; do
+    [[ ${entry%/} == "$dir" ]] && return 0
+  done
+  for entry in "$path[@]"; do
+    case ${entry%/} in
+      /usr/local/bin|/usr/bin|/bin)
+        if [[ -n $dir ]]; then
+          updated+=("$dir")
+          dir=
+        fi
+        ;;
+    esac
+    updated+=("$entry")
+  done
+  [[ -z $dir ]] || updated+=("$dir")
+  path=("$updated[@]")
+}
 
-# ~/.pixi/bin/zsh is a pixi trampoline. It exports the conda variables of its own
-# environment and puts the bin directory of that environment first on PATH.
-# Remove both: micromamba would install into ~/.pixi/envs/zsh by default, `uv pip`
-# would look for a Python interpreter there, and the ncurses tools of that
-# environment (tput, clear, infocmp) would replace the system ones.
-[[ $CONDA_PREFIX == $HOME/.pixi/envs/zsh ]] && unset CONDA_PREFIX CONDA_SHLVL
-path=(${path:#$HOME/.pixi/envs/zsh/bin})
+# Clean up when someone invokes the pixi launcher explicitly.
+_pixi_home=${PIXI_HOME:-$HOME/.pixi}
+[[ $CONDA_PREFIX == "$_pixi_home/envs/zsh" ]] && unset CONDA_PREFIX CONDA_SHLVL
+path=("${(@)path:#$_pixi_home/envs/zsh/bin}")
+path_add "$_pixi_home/bin"
+unset _pixi_home
+path_add "$HOME/.local/bin"
+path_add "$HOME/.opencode/bin"
+path_add "$HOME/.cargo/bin"
+path_add "$HOME/bin"
+path+=(/usr/local/bin /usr/bin /bin)
 
 # Secrets (not tracked): `export NAME=value` lines in ~/secrets.sh, shared with
 # bash. Keep the file at mode 600.

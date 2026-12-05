@@ -1,0 +1,30 @@
+name: Shell checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install shell tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck stow zsh
+      - name: Lint and syntax
+        run: |
+          shellcheck -x setup.sh
+          shellcheck -s bash -e SC1090,SC1091 bash/.bashrc
+          shellcheck -s sh -e SC1090,SC1091 bash/.profile
+          shellcheck .github/smoke.sh
+          for file in setup.sh setup/*.sh bash/.bashrc bash/.bash_logout .github/smoke.sh; do
+            bash -n "$file"
+          done
+          sh -n bash/.profile
+          zsh -n zsh/.zshenv
+          zsh -n zsh/.zshrc
+      - name: Smoke tests
+        run: bash .github/smoke.sh

@@ -51,7 +51,7 @@ Usage: ./setup.sh [options]
 With no options the script is interactive.
 
   --profile local|server   Default selection. Auto-detected when omitted
-                           (server if no DISPLAY or WAYLAND_DISPLAY).
+                           (server over SSH or without a display).
   --tools a,b,c|all|none   Tools to install (see --list).
   --stow a,b,c|all|none    Stow packages to link (see --list).
   -y, --yes                No prompts. Uses the profile defaults for anything
@@ -76,9 +76,18 @@ EOF
 
 while (( $# )); do
     case $1 in
-        --profile)  PROFILE=${2:-}; shift ;;
-        --tools)    TOOLS_ARG=${2:-}; shift ;;
-        --stow)     STOW_ARG=${2:-}; shift ;;
+        --profile|--tools|--stow)
+            if [[ -z ${2:-} || $2 == -* ]]; then
+                error "$1 requires a value"
+                exit 1
+            fi
+            case $1 in
+                --profile) PROFILE=$2 ;;
+                --tools)   TOOLS_ARG=$2 ;;
+                --stow)    STOW_ARG=$2 ;;
+            esac
+            shift
+            ;;
         -y|--yes)   YES=true ;;
         --unstow)   UNSTOW=true ;;
         --dry-run)  DRY_RUN=true ;;
@@ -123,7 +132,11 @@ load_manifest() {
 }
 
 detect_profile() {
-    if [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then echo local; else echo server; fi
+    if [[ -n ${SSH_CONNECTION:-}${SSH_CLIENT:-}${SSH_TTY:-} || -z ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
+        echo server
+    else
+        echo local
+    fi
 }
 
 # profile_letter local|server -> l|s
@@ -212,13 +225,15 @@ backup_conflicts() {
         [[ -e $target || -L $target ]] || continue
         # Resolve fully: the last component may be a real file reached through
         # a stowed directory symlink.
-        [[ "$(readlink -f "$target")" == "$SCRIPT_DIR"/* ]] && continue
+        [[ "$(readlink -f -- "$target")" == "$SCRIPT_DIR"/* ]] && continue
+        [[ "$(readlink -f -- "${target%/*}")" == "$SCRIPT_DIR"/* ]] && continue
         warn "Backing up ~/$rel -> $BACKUP_ROOT/$rel"
         if ! $DRY_RUN; then
-            mkdir -p "$BACKUP_ROOT/$(dirname "$rel")"
-            mv "$target" "$BACKUP_ROOT/$rel"
+            mkdir -p "$BACKUP_ROOT/$(dirname "$rel")" &&
+                mv -- "$target" "$BACKUP_ROOT/$rel" || return 1
         fi
     done < <(cd "$SCRIPT_DIR/$pkg" && find . \( -type f -o -type l \) | sed 's|^\./||')
+    return 0
 }
 
 # True if REL (a path inside PKG) is, or is under, a DIR_LINKS entry of PKG.
@@ -257,22 +272,30 @@ link_dirs() {
     done
 }
 
-# A directory in $HOME that links into this repo ("folded") lets an app write
-# runtime files into the repo. If one of those files is an absolute symlink,
-# stow refuses the whole package ("source is an absolute symlink"). Detect that
-# before stowing and print the fix. A folded link without absolute symlinks is
-# fine: stow unfolds it by itself.
-check_folded() {
-    local pkg=$1 rel target found bad=0
+# Validate parent directories before backing up any leaf. In particular, never
+# move a file through a symlinked directory outside the repo. Stow can unfold
+# its own directory links unless an app wrote absolute symlinks into them.
+check_stow_dirs() {
+    local pkg=$1 rel target resolved found bad=0
     while IFS= read -r rel; do
         is_dir_link_path "$pkg" "$rel" && continue
         target="$HOME/$rel"
-        [[ -L $target ]] || continue
-        [[ "$(readlink -f "$target")" == "$SCRIPT_DIR"/* ]] || continue
+        if [[ -L $target ]]; then
+            resolved=$(readlink -f -- "$target")
+            if [[ ! -d $target || $resolved != "$SCRIPT_DIR"/* ]]; then
+                error "$target blocks $pkg: expected a directory or a link into this repo. Move it aside before linking."
+                return 1
+            fi
+        elif [[ -e $target && ! -d $target ]]; then
+            error "$target blocks $pkg: expected a directory. Move it aside before linking."
+            return 1
+        else
+            continue
+        fi
         found=$(find "$SCRIPT_DIR/$pkg/$rel" -type l -lname '/*' 2>/dev/null | head -n 3)
         [[ -n $found ]] || continue
-        error "~/$rel links into this repo and holds absolute symlinks (runtime data that an app wrote through the link):"
-        printf '      %s\n' $found >&2
+        error "$target links into this repo and holds absolute symlinks (runtime data that an app wrote through the link):"
+        printf '      %s\n' "${found//$'\n'/$'\n      '}" >&2
         printf '    Make it a real directory first, then run setup.sh again:\n' >&2
         printf '      rm ~/%s && mv %s/%s/%s ~/%s && git -C %s checkout -- %s/%s\n' \
             "$rel" "$SCRIPT_DIR" "$pkg" "$rel" "$rel" "$SCRIPT_DIR" "$pkg" "$rel" >&2
@@ -291,8 +314,8 @@ stow_pkg() {
         link_legacy "$pkg"
         return 0
     fi
-    check_folded "$pkg" || return 1
-    backup_conflicts "$pkg"
+    check_stow_dirs "$pkg" || return 1
+    backup_conflicts "$pkg" || return 1
     stow_apply "$pkg" || return 1
     link_dirs "$pkg"
     link_legacy "$pkg"
@@ -302,20 +325,27 @@ stow_pkg() {
 # a copy of a tracked symlink that resolves into the repo but is not a stow
 # link). When stow names such targets, back them up and retry once.
 stow_apply() {
-    local pkg=$1 out rc paths p
+    local pkg=$1 out rc paths p src moved=false
     local -a cmd=(stow -d "$SCRIPT_DIR" -t "$HOME" --restow --no-folding "$pkg")
     if $DRY_RUN; then run "${cmd[@]}"; return; fi
     out=$("${cmd[@]}" 2>&1); rc=$?
     if (( rc != 0 )) && ! grep -q 'absolute symlink' <<<"$out"; then
         paths=$(sed -n -e 's/^  \* existing target is not owned by stow: //p' \
-                       -e 's/^  \* existing target is neither a link nor a directory: //p' <<<"$out")
-        if [[ -n $paths ]]; then
-            while IFS= read -r p; do
-                [[ -e $HOME/$p || -L $HOME/$p ]] || continue
-                warn "Backing up ~/$p -> $BACKUP_ROOT/$p (stow does not own it)"
-                mkdir -p "$BACKUP_ROOT/$(dirname "$p")"
-                mv "$HOME/$p" "$BACKUP_ROOT/$p"
-            done <<<"$paths"
+                       -e 's/^  \* existing target is neither a link nor a directory: //p' \
+                       -e 's/^  \* cannot stow .* over existing target \(.*\) since neither a link nor a directory and --adopt not specified$/\1/p' <<<"$out")
+        while IFS= read -r p; do
+            case /$p/ in *//*|*/../*|*/./*) continue ;; esac
+            src="$SCRIPT_DIR/$pkg/$p"
+            [[ -f $src || -L $src ]] || continue
+            is_dir_link_path "$pkg" "$p" && continue
+            [[ -e $HOME/$p || -L $HOME/$p ]] || continue
+            [[ "$(readlink -f -- "$(dirname -- "$HOME/$p")")" != "$SCRIPT_DIR"/* ]] || continue
+            warn "Backing up ~/$p -> $BACKUP_ROOT/$p (stow does not own it)"
+            mkdir -p "$BACKUP_ROOT/$(dirname "$p")" &&
+                mv -- "$HOME/$p" "$BACKUP_ROOT/$p" || return 1
+            moved=true
+        done <<<"$paths"
+        if $moved; then
             out=$("${cmd[@]}" 2>&1); rc=$?
         fi
     fi
@@ -464,7 +494,9 @@ show_status() {
 # note_needs "tools..." "stow..." : warn about missing dependencies and
 # programs that need the system package manager.
 note_needs() {
-    local -a tools=($1) stow=($2)
+    local -a tools stow
+    read -ra tools <<<"$1"
+    read -ra stow <<<"$2"
     local pkg need sys=() warns=()
     for pkg in "${stow[@]}"; do
         for need in ${S_NEEDS[$pkg]}; do
@@ -558,7 +590,7 @@ main() {
     info "Install: ${tools[*]:-(nothing)}"
     info "$($UNSTOW && echo Unlink || echo Link):    ${stow[*]:-(nothing)}"
     $DRY_RUN && info "Dry run: no changes will be made"
-    note_needs "${tools[*]-}" "${stow[*]-}"
+    $UNSTOW || note_needs "${tools[*]-}" "${stow[*]-}"
     if (( ${#tools[@]} + ${#stow[@]} == 0 )); then info "Nothing to do"; exit 0; fi
     if $interactive; then confirm "Proceed?" || { info "Aborted"; exit 0; }; fi
 
@@ -608,8 +640,8 @@ main() {
         exit 1
     fi
     success "Done. Open a new shell to pick up the changes."
-    if [[ " ${stow[*]-} " == *" zsh "* && ${SHELL##*/} != zsh ]]; then
-        info "Your login shell is ${SHELL##*/}. Use 'chsh -s \$(command -v zsh)' (needs root). Where you cannot change it, link the bash package: its bashrc hands over to ~/.pixi/bin/zsh."
+    if ! $UNSTOW && [[ " ${stow[*]-} " == *" zsh "* && ${SHELL##*/} != zsh ]]; then
+        info "Your login shell is ${SHELL##*/}. Use 'chsh -s \$(command -v zsh)' (needs root). Where you cannot change it, link the bash package: its bashrc hands over to pixi or system zsh."
     fi
 }
 

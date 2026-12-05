@@ -10,9 +10,21 @@ plugins=(
 [ -s "$ZSH/oh-my-zsh.sh" ] && source "$ZSH/oh-my-zsh.sh"
 
 # PATH: ~/.pixi/bin, ~/.local/bin and ~/.cargo/bin are set in .zshenv, which also
-# defines path_add (prepend a directory if it exists and is not on PATH yet).
+# defines path_add (insert a missing directory before the system paths).
 export MANPAGER="vim -M +MANPAGER -"
-path_add /usr/local/texlive/2025/bin/x86_64-linux
+case ":$PATH:" in
+    *"/texlive/"*"/bin/"*"-linux:"*|*"/texlive/"*"/bin/"*"-linux/:"*) ;;
+    *)
+        _texlive=(/usr/local/texlive/[0-9][0-9][0-9][0-9]/bin/"$CPUTYPE-linux"(N/))
+        (( $#_texlive )) && path_add "$_texlive[-1]"
+        unset _texlive
+        ;;
+esac
+
+# T3 Code CLI (newest installed runtime).
+_t3_versions=("$HOME"/.t3/runtime/versions/*(-/Nn))
+(( $#_t3_versions )) && path_add "$_t3_versions[-1]"
+unset _t3_versions
 
 # nvm: loaded on first use, because nvm.sh adds about 0.2 s to each shell start.
 # The default node (alias/default, else the newest installed) goes on PATH now,
@@ -34,9 +46,6 @@ if [ -s "$NVM_DIR/nvm.sh" ]; then
   }
 fi
 
-# opencode
-path_add "$HOME/.opencode/bin"
-
 # Starship prompt
 (( $+commands[starship] )) && eval "$(starship init zsh)"
 
@@ -48,7 +57,7 @@ export BUN_INSTALL="$HOME/.bun"
 path_add "$BUN_INSTALL/bin"
 
 # go
-[[ -d /usr/local/go/bin ]] && path+=(/usr/local/go/bin)
+path_add /usr/local/go/bin
 
 # --- ssh -------------------------------------------------------------------
 # Plain ssh is the default. kitten ssh runs its bootstrap as a command, and sshd
@@ -86,8 +95,39 @@ rcopy() {
 export PNPM_HOME="$HOME/.local/share/pnpm"
 path_add "$PNPM_HOME"
 
-# mdcat: use lessi (kitty-graphics-aware pager) so `mdcat -p` keeps inline images
-export MDCAT_PAGER=lessi
+export MDCAT_PAGER="lessi -R"
+# Page through lessi with a PTY so mdcat retains terminal image support.
+mdcat() {
+    local arg page=0 options=1 proto cmd
+    local -a args=()
+    for arg in "$@"; do
+        if [ "$options" = 1 ]; then
+            case $arg in
+                -p|--paginate) page=1; continue ;;
+                --) options=0 ;;
+            esac
+        fi
+        args+=("$arg")
+    done
+    if [ "$page" != 1 ] || [ ! -t 1 ] ||
+        ! command -v lessi >/dev/null || ! command -v script >/dev/null; then
+        command mdcat "$@"
+        return
+    fi
+    proto="${MDCAT_IMAGE_PROTOCOL:-}"
+    if [ -z "$proto" ]; then
+        case "${TERM:-}:${TERM_PROGRAM:-}" in
+            *kitty*|*ghostty*|*WezTerm*) proto=kitty ;;
+            *) proto=sixel ;;
+        esac
+    fi
+    cmd='exec mdcat'
+    for arg in --theme dark --columns "${COLUMNS:-$(tput cols)}" --image-protocol "$proto" "${args[@]}"; do
+        cmd+=" ${(qq)arg}"
+    done
+    SHELL=/bin/sh script -qec "$cmd" /dev/null </dev/null | tr -d '\r' | lessi -R
+}
+alias mdless='mdcat -p'
 
 # agy: auto-approve all tool permissions by default (use `command agy` to bypass)
 alias agy='agy --dangerously-skip-permissions'

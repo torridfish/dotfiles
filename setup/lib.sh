@@ -69,6 +69,7 @@ ensure_pixi() {
 # Install the gum binary from the GitHub release into ~/.local/bin.
 # gum is not on conda-forge, so pixi cannot provide it.
 install_gum() {
+    ${DRY_RUN:-false} && return 1
     have curl || { warn "gum needs curl; using plain menus"; return 1; }
     local arch
     case $(uname -m) in
@@ -106,6 +107,7 @@ init_ui() {
     $NO_GUM && return 0
     [[ -t 0 && -t 1 ]] || return 0
     if ! have gum; then
+        ${DRY_RUN:-false} && return 0
         read -rp "Install gum (nicer menus) into ~/.local/bin? [Y/n] " ans || return 0
         [[ $ans =~ ^[Nn] ]] && return 0
         install_gum || return 0
@@ -199,8 +201,10 @@ menu_one() {
             labels+=("$label"); id_of[$label]=${e%%|*}
             [[ ${e%%|*} == "$def" ]] && defl=$label
         done
+        local -a args=(--header "$title")
+        [[ -n $defl ]] && args+=(--selected "$defl")
         local out
-        out=$(gum choose --header "$title" ${defl:+--selected "$defl"} "${labels[@]}") \
+        out=$(gum choose "${args[@]}" "${labels[@]}") \
             || { error "Cancelled"; exit 130; }
         MENU_ONE=${id_of[$out]}
     else

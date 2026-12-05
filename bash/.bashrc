@@ -7,17 +7,37 @@
 export T3CODE_TELEMETRY_ENABLED=false
 export T3CODE_OTEL_SDK_DISABLED=true
 
-# PATH for each bash, also the non-interactive ones (`ssh host cmd`, scp, rsync,
-# editor servers). These lines print nothing. A directory that is already on
-# PATH keeps its position, so a nested bash does not add it again.
-_path_prepend() {
-    [ -d "$1" ] || return 0
-    case ":$PATH:" in *":$1:"*) ;; *) PATH="$1:$PATH" ;; esac
+# Insert missing tool directories before the system paths. Inherited entries
+# (including modules and active environments) keep their relative order.
+_path_add() {
+    local dir=$1 entry
+    local -a inherited updated=()
+    [[ -d $dir ]] || return 0
+    IFS=: read -ra inherited <<<"${PATH:-}"
+    for entry in "${inherited[@]}"; do
+        [[ ${entry%/} == "$dir" ]] && return 0
+    done
+    for entry in "${inherited[@]}"; do
+        [[ -n $entry ]] || continue
+        case ${entry%/} in
+            /usr/local/bin|/usr/bin|/bin)
+                if [[ -n $dir ]]; then
+                    updated+=("$dir")
+                    dir=
+                fi
+                ;;
+        esac
+        updated+=("$entry")
+    done
+    [[ -z $dir ]] || updated+=("$dir")
+    local IFS=:
+    PATH="${updated[*]}"
 }
-_path_prepend "$HOME/.cargo/bin"
-_path_prepend "$HOME/.opencode/bin"
-_path_prepend "$HOME/.local/bin"
-_path_prepend "$HOME/.pixi/bin"
+_path_add "${PIXI_HOME:-$HOME/.pixi}/bin"
+_path_add "$HOME/.local/bin"
+_path_add "$HOME/.opencode/bin"
+_path_add "$HOME/.cargo/bin"
+_path_add "$HOME/bin"
 export PATH
 
 # Secrets (not tracked): `export NAME=value` lines in ~/secrets.sh, shared with
@@ -32,11 +52,22 @@ esac
 
 # --- Environment ---------------------------------------------------------------
 # Set before the hand-over to zsh below, so that zsh inherits it.
-_path_prepend /usr/local/texlive/2025/bin/x86_64-linux
+# Pick the newest installed TeX Live for this architecture unless PATH
+# already has a TeX Live bin directory (for example from a module).
+case ":$PATH:" in
+    *"/texlive/"*"/bin/"*"-linux:"*|*"/texlive/"*"/bin/"*"-linux/:"*) ;;
+    *)
+        for _texlive in /usr/local/texlive/[0-9][0-9][0-9][0-9]/bin/"$HOSTTYPE-linux"; do
+            [[ ! -d $_texlive ]] || _texlive_latest=$_texlive
+        done
+        [[ -z ${_texlive_latest:-} ]] || _path_add "$_texlive_latest"
+        unset _texlive _texlive_latest
+        ;;
+esac
 
 # T3 Code CLI (picks the newest installed runtime version)
-_t3_dir=$(ls -d "$HOME"/.t3/runtime/versions/*/ 2>/dev/null | sort -V | tail -n1)
-[ -n "$_t3_dir" ] && _path_prepend "${_t3_dir%/}"
+_t3_dir=$(find -L "$HOME/.t3/runtime/versions" -mindepth 1 -maxdepth 1 -type d -print 2>/dev/null | sort -V | tail -n1)
+[[ -z $_t3_dir ]] || _path_add "$_t3_dir"
 unset _t3_dir
 
 # Machine-specific settings (not tracked). On a host that hands over to zsh, only
@@ -44,26 +75,33 @@ unset _t3_dir
 # in ~/.zshrc.local instead.
 [ -f "$HOME/.bashrc.local" ] && . "$HOME/.bashrc.local"
 
-# Hosts where chsh is not available: an interactive bash hands over to the zsh
-# from pixi. This covers ssh logins, editor terminals and `srun --pty bash`.
-# bash stays in these cases:
-#   - `bash -ic <command>`: exec would drop the command (editor servers read the
-#     environment this way).
-#   - stdin or stdout is not a terminal.
-#   - zsh started this bash.
-#   - zsh does not run (broken pixi environment): the login must not end here.
-#   - ~/.no-zsh exists. To get a bash on a host: `ssh -t <host> bash --norc`,
-#     or `ssh <host> touch .no-zsh`.
-if [ -z "${BASH_EXECUTION_STRING:-}" ] && [ -t 0 ] && [ -t 1 ] \
-    && [ -x "$HOME/.pixi/bin/zsh" ] && [ ! -e "$HOME/.no-zsh" ]; then
+# On hosts where chsh is unavailable, hand interactive terminals to Zsh.
+# Keep command strings, redirected sessions, and shells started by Zsh in Bash.
+# ~/.no-zsh disables handoff; ssh -t host bash --norc also bypasses it.
+if [[ -z ${BASH_EXECUTION_STRING:-} && -t 0 && -t 1 && ! -e $HOME/.no-zsh ]]; then
     case "$(cat "/proc/$PPID/comm" 2>/dev/null)" in
         zsh*) ;;
         *)
-            if "$HOME/.pixi/bin/zsh" -fc exit 2>/dev/null; then
-                export SHELL="$HOME/.pixi/bin/zsh"
-                exec "$SHELL" -l
+            _pixi_home=${PIXI_HOME:-$HOME/.pixi}
+            _zsh_candidates=("$_pixi_home/envs/zsh/bin/zsh" /usr/local/bin/zsh /usr/bin/zsh /bin/zsh)
+            # The pixi launcher replaces active Conda state. The direct binary
+            # also keeps future $SHELL launches (such as tmux panes) safe.
+            if [[ -z ${CONDA_PREFIX:-} && ${CONDA_SHLVL:-0} == 0 ]]; then
+                _zsh_candidates+=("$_pixi_home/bin/zsh")
             fi
-            echo "bashrc: $HOME/.pixi/bin/zsh does not run, staying in bash" >&2
+            _zsh_failed=false
+            for _zsh in "${_zsh_candidates[@]}"; do
+                [[ -x $_zsh ]] || continue
+                if "$_zsh" -fc exit 2>/dev/null; then
+                    export SHELL="$_zsh"
+                    exec "$SHELL" -l
+                fi
+                _zsh_failed=true
+            done
+            if $_zsh_failed; then
+                echo "bashrc: Zsh did not start; staying in Bash" >&2
+            fi
+            unset _pixi_home _zsh_candidates _zsh _zsh_failed
             ;;
     esac
 fi
@@ -135,7 +173,11 @@ esac
 
 # enable color support of ls and also add handy aliases
 if [ -x /usr/bin/dircolors ]; then
-    test -r ~/.dircolors && eval "$(dircolors -b ~/.dircolors)" || eval "$(dircolors -b)"
+    if test -r ~/.dircolors; then
+        eval "$(dircolors -b ~/.dircolors)"
+    else
+        eval "$(dircolors -b)"
+    fi
     alias ls='ls --color=auto'
     #alias dir='dir --color=auto'
     #alias vdir='vdir --color=auto'
@@ -163,7 +205,7 @@ alias alert='notify-send --urgency=low -i "$([ $? = 0 ] && echo terminal || echo
 # See /usr/share/doc/bash-doc/examples in the bash-doc package.
 
 if [ -f ~/.bash_aliases ]; then
-    . ~/.bash_aliases
+    . "$HOME/.bash_aliases"
 fi
 
 # enable programmable completion features (you don't need to enable
@@ -181,25 +223,36 @@ export NVM_DIR="$HOME/.nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
 [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
 
-# mdcat: page through lessi (pager with sixel/kitty image support).
-# mdcat drops images when it pages itself, so `mdcat -p` instead renders on a
-# pseudo-terminal and pipes into lessi. Override the image protocol with
-# MDCAT_IMAGE_PROTOCOL=kitty|sixel|none.
 export MDCAT_PAGER="lessi -R"
+# Page through lessi with a PTY so mdcat retains terminal image support.
 mdcat() {
-    local a page=0 args=()
-    for a in "$@"; do
-        case "$a" in -p|--paginate) page=1 ;; *) args+=("$a") ;; esac
+    local arg page=0 options=1 proto cmd
+    local -a args=()
+    for arg in "$@"; do
+        if [ "$options" = 1 ]; then
+            case $arg in
+                -p|--paginate) page=1; continue ;;
+                --) options=0 ;;
+            esac
+        fi
+        args+=("$arg")
     done
-    [ "$page" = 1 ] && [ -t 1 ] || { command mdcat "$@"; return; }
-    local proto="${MDCAT_IMAGE_PROTOCOL:-}"
+    if [ "$page" != 1 ] || [ ! -t 1 ] ||
+        ! command -v lessi >/dev/null || ! command -v script >/dev/null; then
+        command mdcat "$@"
+        return
+    fi
+    proto="${MDCAT_IMAGE_PROTOCOL:-}"
     if [ -z "$proto" ]; then
-        case "$TERM:$TERM_PROGRAM" in
+        case "${TERM:-}:${TERM_PROGRAM:-}" in
             *kitty*|*ghostty*|*WezTerm*) proto=kitty ;;
             *) proto=sixel ;;
         esac
     fi
-    script -qec "$(printf '%q ' command mdcat --theme dark --columns "${COLUMNS:-$(tput cols)}" --image-protocol "$proto" "${args[@]}")" /dev/null </dev/null \
-        | tr -d '\r' | lessi -R
+    cmd='exec mdcat'
+    for arg in --theme dark --columns "${COLUMNS:-$(tput cols)}" --image-protocol "$proto" "${args[@]}"; do
+        cmd+=" '${arg//\'/\'\\\'\'}'"
+    done
+    SHELL=/bin/sh script -qec "$cmd" /dev/null </dev/null | tr -d '\r' | lessi -R
 }
 alias mdless='mdcat -p'

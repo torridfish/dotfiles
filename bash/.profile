@@ -8,23 +8,19 @@
 # for ssh logins, install and configure the libpam-umask package.
 #umask 022
 
-# if running bash
-if [ -n "$BASH_VERSION" ]; then
-    # include .bashrc if it exists
-    if [ -f "$HOME/.bashrc" ]; then
-	. "$HOME/.bashrc"
-    fi
+# Bash loads its tool paths through .bashrc. Keep the POSIX login fallback
+# for shells that do not read that file.
+if [ -n "${BASH_VERSION:-}" ] && [ -f "$HOME/.bashrc" ]; then
+    . "$HOME/.bashrc"
+else
+    case ":${PATH:-}:" in
+        *":$HOME/.local/bin:"*) ;;
+        *) [ ! -d "$HOME/.local/bin" ] || PATH="$HOME/.local/bin${PATH:+:$PATH}" ;;
+    esac
+    [ ! -f "$HOME/.cargo/env" ] || . "$HOME/.cargo/env"
+    case ":${PATH:-}:" in
+        *":$HOME/bin:"*) ;;
+        *) [ ! -d "$HOME/bin" ] || PATH="$HOME/bin${PATH:+:$PATH}" ;;
+    esac
 fi
-
-# set PATH so it includes user's private bin if it exists
-if [ -d "$HOME/bin" ] ; then
-    PATH="$HOME/bin:$PATH"
-fi
-
-# set PATH so it includes user's private bin if it exists
-if [ -d "$HOME/.local/bin" ] ; then
-    PATH="$HOME/.local/bin:$PATH"
-fi
-
-export PATH="/usr/local/texlive/2025/bin/x86_64-linux/:$PATH"
-[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+export PATH
