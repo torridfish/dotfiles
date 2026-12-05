@@ -422,8 +422,13 @@ show_status() {
         # Details for a package that is in use or expected; a package that is
         # off and not linked at all is a normal state.
         if [[ $state != linked && ( $def == "*" || $n_ok -gt 0 ) ]]; then
-            printf '        %s\n' "${problems[@]}"
             bad=1
+            # For a package that is not linked at all, list only the files that
+            # block the link (real files and other links), not each missing one.
+            for p in "${problems[@]}"; do
+                [[ $n_ok -eq 0 && $p == missing:* ]] && continue
+                printf '        %s\n' "$p"
+            done
         fi
     done
 
