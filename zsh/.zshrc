@@ -64,7 +64,7 @@ alias ssh256='TERM=xterm-256color command ssh'
 # RemoteCommand=none: hosts with a RemoteCommand in ~/.ssh/config would
 #   otherwise ignore the command. <remote-home>: needed when the host's login
 #   RemoteCommand overrides HOME (ncurses reads $HOME/.terminfo), e.g.
-#   kitty-terminfo trdc01 /mnt/home/assume0701/torridfish
+#   kitty-terminfo <host> /mnt/home/<group>/<user>
 # The 78 -> x link: the ncurses from conda-forge (pixi) reads the hex layout
 #   (78/xterm-kitty), the system ncurses reads the letter layout (x/xterm-kitty).
 kitty-terminfo() {
